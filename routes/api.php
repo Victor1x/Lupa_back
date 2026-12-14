@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, User};
+use App\Http\Controllers\Api\V1\{Auth, Banco, User};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -19,6 +19,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('user', User\ShowController::class)->name('user.show');
+        //======================================================================
+        Route::get('bancos', Banco\IndexController::class)->name('bancos.index');
     });
 
     //======================================================================
