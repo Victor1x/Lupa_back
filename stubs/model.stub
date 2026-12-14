@@ -1,0 +1,21 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ factoryImport }}
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Model;
+
+#[Fillable([])]
+#[Hidden([])]
+class {{ class }} extends Model
+{
+    {{ factory }}
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [];
+    }
+}
