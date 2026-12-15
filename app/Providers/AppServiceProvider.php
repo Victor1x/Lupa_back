@@ -45,6 +45,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('senha', fn (Request $request): Limit => Limit::perMinute(5)
             ->by((string) ($request->user()->id ?? $request->ip())));
 
+        // Sincronizar uma conexão à mão: 5 por minuto por usuário.
+        RateLimiter::for('sincronizar', fn (Request $request): Limit => Limit::perMinute(5)
+            ->by((string) ($request->user()->id ?? $request->ip())));
+
+        // Pedidos de sincronização à Pluggy pela fila: 15 por minuto no total (ela aceita 20 por IP).
+        RateLimiter::for('pluggy', fn (object $job): Limit => Limit::perMinute(15)->by('pluggy'));
+
         RateLimiter::for('painel', fn (Request $request): Limit => Limit::perMinute(120)
             ->by((string) ($request->user()->id ?? $request->ip())));
     }
