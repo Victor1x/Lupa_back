@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\{Meio, Natureza, TipoConta};
-use App\Models\{Banco, Cartao, Conta, Lancamento, User};
+use App\Models\{Banco, Cartao, Categoria, Conta, Lancamento, User};
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -33,16 +33,16 @@ final class DemoSeeder extends Seeder
      * Datas fixas para a verificação dar sempre o mesmo resultado.
      * `cartao` é o banco do cartão usado (só quando meio = cartao).
      *
-     * @var list<array{data: string, banco: string, cartao: ?string, meio: Meio, natureza: Natureza, descricao: string, valor: int}>
+     * @var list<array{data: string, banco: string, cartao: ?string, meio: Meio, natureza: Natureza, descricao: string, valor: int, categoria?: string}>
      */
     public const array LANCAMENTOS = [
-        ['data' => '2026-12-05', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Supermercado',     'valor' => 45230],
-        ['data' => '2026-12-10', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Uber',             'valor' => 3890],
-        ['data' => '2026-12-12', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Estorno loja',     'valor' => -5000],
-        ['data' => '2026-12-28', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Presente',         'valor' => 15000],
-        ['data' => '2026-11-20', 'banco' => 'c6',          'cartao' => 'c6',     'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Jantar',           'valor' => 12000],
-        ['data' => '2026-12-08', 'banco' => 'c6',          'cartao' => null,     'meio' => Meio::Debito, 'natureza' => Natureza::Gasto,                  'descricao' => 'Farmácia',         'valor' => 8750],
-        ['data' => '2026-12-03', 'banco' => 'mercadopago', 'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Gasto,                  'descricao' => 'Feira',            'valor' => 6400],
+        ['data' => '2026-12-05', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Supermercado',     'valor' => 45230, 'categoria' => 'mercado'],
+        ['data' => '2026-12-10', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Uber',             'valor' => 3890, 'categoria' => 'transporte'],
+        ['data' => '2026-12-12', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Estorno loja',     'valor' => -5000, 'categoria' => 'compras'],
+        ['data' => '2026-12-28', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Presente',         'valor' => 15000, 'categoria' => 'compras'],
+        ['data' => '2026-11-20', 'banco' => 'c6',          'cartao' => 'c6',     'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Jantar',           'valor' => 12000, 'categoria' => 'restaurantes'],
+        ['data' => '2026-12-08', 'banco' => 'c6',          'cartao' => null,     'meio' => Meio::Debito, 'natureza' => Natureza::Gasto,                  'descricao' => 'Farmácia',         'valor' => 8750, 'categoria' => 'saude'],
+        ['data' => '2026-12-03', 'banco' => 'mercadopago', 'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Gasto,                  'descricao' => 'Feira',            'valor' => 6400, 'categoria' => 'mercado'],
         ['data' => '2026-12-05', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Receita,                'descricao' => 'Salário',          'valor' => 905000],
         ['data' => '2026-12-15', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::TransferenciaTerceiros, 'descricao' => 'Aluguel',          'valor' => 180000],
         ['data' => '2026-12-20', 'banco' => 'c6',          'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::TransferenciaTerceiros, 'descricao' => 'Pix para mãe',     'valor' => 20000],
@@ -54,7 +54,7 @@ final class DemoSeeder extends Seeder
 
     public function run(): void
     {
-        $this->call(BancoSeeder::class);
+        $this->call([BancoSeeder::class, CategoriaSeeder::class]);
 
         $username = Str::lower(trim((string) config('auth.admin.username')));
         $admin    = User::query()->where('username', $username)->first();
@@ -65,7 +65,8 @@ final class DemoSeeder extends Seeder
             return;
         }
 
-        $bancos = Banco::query()->pluck('id', 'slug');
+        $bancos     = Banco::query()->pluck('id', 'slug');
+        $categorias = Categoria::query()->pluck('id', 'slug');
 
         foreach (self::CONTAS as $conta) {
             Conta::query()->updateOrCreate(
@@ -91,12 +92,13 @@ final class DemoSeeder extends Seeder
             Lancamento::query()->updateOrCreate(
                 ['user_id' => $admin->id, 'descricao' => $lancamento['descricao']],
                 [
-                    'data'      => $lancamento['data'],
-                    'banco_id'  => $bancos[$lancamento['banco']],
-                    'cartao_id' => $lancamento['cartao'] === null ? null : $cartoes[$lancamento['cartao']]->id,
-                    'meio'      => $lancamento['meio'],
-                    'natureza'  => $lancamento['natureza'],
-                    'valor'     => $lancamento['valor'],
+                    'data'         => $lancamento['data'],
+                    'banco_id'     => $bancos[$lancamento['banco']],
+                    'cartao_id'    => $lancamento['cartao'] === null ? null : $cartoes[$lancamento['cartao']]->id,
+                    'categoria_id' => isset($lancamento['categoria']) ? $categorias[$lancamento['categoria']] : null,
+                    'meio'         => $lancamento['meio'],
+                    'natureza'     => $lancamento['natureza'],
+                    'valor'        => $lancamento['valor'],
                 ],
             );
         }
