@@ -4,14 +4,14 @@ namespace App\Http\Requests\Conta;
 
 use App\DTOs\Conta\ContaData;
 use App\Enums\TipoConta;
-use App\Models\{Banco, User};
+use App\Models\{Banco, Conta, User};
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 final class CriarContaRequest extends FormRequest
 {
     /** Saldo entre −R$ 10 milhões e R$ 10 milhões, em centavos (decisão 6). */
-    public const int LIMITE_SALDO = 1_000_000_000;
+    public const int LIMITE_SALDO = Conta::LIMITE_SALDO;
 
     public function authorize(): bool
     {

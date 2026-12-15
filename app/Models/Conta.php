@@ -14,12 +14,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property int $user_id
  * @property int $banco_id
+ * @property int|null $conexao_id
+ * @property string|null $pluggy_account_id
  * @property TipoConta $tipo
  * @property int $saldo
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Banco $banco
+ * @property-read \App\Models\Conexao|null $conexao
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Conta doBanco(?int $bancoId)
  * @method static Builder<static>|Conta doUsuario(\App\Models\User $user)
@@ -29,9 +32,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Conta onlyTrashed()
  * @method static Builder<static>|Conta query()
  * @method static Builder<static>|Conta whereBancoId($value)
+ * @method static Builder<static>|Conta whereConexaoId($value)
  * @method static Builder<static>|Conta whereCreatedAt($value)
  * @method static Builder<static>|Conta whereDeletedAt($value)
  * @method static Builder<static>|Conta whereId($value)
+ * @method static Builder<static>|Conta wherePluggyAccountId($value)
  * @method static Builder<static>|Conta whereSaldo($value)
  * @method static Builder<static>|Conta whereTipo($value)
  * @method static Builder<static>|Conta whereUpdatedAt($value)
@@ -40,12 +45,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Conta withoutTrashed()
  * @mixin \Eloquent
  */
-#[Fillable(['user_id', 'banco_id', 'tipo', 'saldo'])]
+#[Fillable(['user_id', 'banco_id', 'conexao_id', 'pluggy_account_id', 'tipo', 'saldo'])]
 class Conta extends Model
 {
     /** @use HasFactory<ContaFactory> */
     use HasFactory;
     use SoftDeletes;
+    /** Limite do saldo, para cima e para baixo: R$ 10 milhões em centavos. */
+    public const int LIMITE_SALDO = 1_000_000_000;
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -66,6 +73,18 @@ class Conta extends Model
     public function banco(): BelongsTo
     {
         return $this->belongsTo(Banco::class);
+    }
+
+    /** @return BelongsTo<Conexao, $this> */
+    public function conexao(): BelongsTo
+    {
+        return $this->belongsTo(Conexao::class);
+    }
+
+    /** Veio da Pluggy? (o que vem do banco não é editado à mão) */
+    public function daPluggy(): bool
+    {
+        return $this->pluggy_account_id !== null;
     }
 
     /**

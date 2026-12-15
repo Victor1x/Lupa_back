@@ -7,7 +7,7 @@ use Database\Factories\ConexaoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\{Model, SoftDeletes};
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
 
 /**
  * Conexão com um banco pela Pluggy. Desconectar faz soft delete; os dados importados ficam.
@@ -27,6 +27,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Banco|null $banco
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Cartao> $cartoes
+ * @property-read int|null $cartoes_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Conta> $contas
+ * @property-read int|null $contas_count
  * @property-read \App\Models\User $user
  * @method static \Database\Factories\ConexaoFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao newModelQuery()
@@ -83,5 +87,17 @@ class Conexao extends Model
     public function banco(): BelongsTo
     {
         return $this->belongsTo(Banco::class);
+    }
+
+    /** @return HasMany<Conta, $this> */
+    public function contas(): HasMany
+    {
+        return $this->hasMany(Conta::class);
+    }
+
+    /** @return HasMany<Cartao, $this> */
+    public function cartoes(): HasMany
+    {
+        return $this->hasMany(Cartao::class);
     }
 }
