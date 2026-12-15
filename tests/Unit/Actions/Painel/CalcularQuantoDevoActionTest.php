@@ -3,7 +3,7 @@
 use App\Actions\Painel\CalcularQuantoDevoAction;
 use App\DTOs\Painel\{FiltroBancoData, QuantoDevoData};
 use App\Exceptions\Domain\NadaEmAbertoException;
-use App\Models\{Banco, Cartao, Lancamento, User};
+use App\Models\{Banco, Cartao, Divida, Lancamento, User};
 use App\Services\ParcelamentoService;
 use Illuminate\Support\Carbon;
 
@@ -76,6 +76,37 @@ it('ordena os cartões pelo vencimento mais próximo, com a atrasada primeiro', 
 it('lança exceção quando não há nada a pagar', function () {
     Lancamento::factory()->noCartao($this->cartao)->create(['valor' => 1000, 'data' => '2026-12-05']);
     Lancamento::factory()->pagaFatura($this->cartao, '2026-12')->create(['valor' => 1000]);
+
+    calcularQuantoDevo($this->usuario);
+})->throws(NadaEmAbertoException::class);
+
+it('não mostra dívida quitada', function () {
+    Lancamento::factory()->noCartao($this->cartao)->create(['valor' => 1000, 'data' => '2026-12-05']);
+    Divida::factory()->for($this->usuario)->doBanco($this->banco)->quitada()->create();
+
+    $dados = calcularQuantoDevo($this->usuario);
+
+    expect($dados->dividas)->toBe([])->and($dados->totalDividas)->toBe(0)->and($dados->total)->toBe(1000);
+});
+
+it('ordena as dívidas pelo próximo vencimento e pela descrição', function () {
+    foreach ([['C', 20], ['B', 5], ['A', 20]] as [$descricao, $dia]) {
+        Divida::factory()->for($this->usuario)->doBanco($this->banco)->create(['descricao' => $descricao, 'dia_vencimento' => $dia]);
+    }
+
+    expect(array_column(calcularQuantoDevo($this->usuario)->dividas, 'descricao'))->toBe(['A', 'C', 'B']);
+});
+
+it('responde com a dívida mesmo sem fatura a pagar', function () {
+    Divida::factory()->for($this->usuario)->doBanco($this->banco)->create(['restante' => 700000]);
+
+    $dados = calcularQuantoDevo($this->usuario);
+
+    expect($dados->cartoes)->toBe([])->and($dados->total)->toBe(700000)->and($dados->totalFaturas)->toBe(0);
+});
+
+it('lança exceção quando só há dívida quitada', function () {
+    Divida::factory()->for($this->usuario)->doBanco($this->banco)->quitada()->create();
 
     calcularQuantoDevo($this->usuario);
 })->throws(NadaEmAbertoException::class);

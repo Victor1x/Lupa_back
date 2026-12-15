@@ -27,6 +27,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property-read int|null $cartoes_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Conta> $contas
  * @property-read int|null $contas_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Divida> $dividas
+ * @property-read int|null $dividas_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lancamento> $lancamentos
  * @property-read int|null $lancamentos_count
  * @property-read \Illuminate\Notifications\DatabaseNotificationCollection<int, \Illuminate\Notifications\DatabaseNotification> $notifications
@@ -94,5 +96,11 @@ class User extends Authenticatable
     public function lancamentos(): HasMany
     {
         return $this->hasMany(Lancamento::class);
+    }
+
+    /** @return HasMany<Divida, $this> */
+    public function dividas(): HasMany
+    {
+        return $this->hasMany(Divida::class);
     }
 }
