@@ -220,6 +220,8 @@ return [
         'apelido'                 => 'apelido',
         'tipo'                    => 'tipo',
         'saldo'                   => 'saldo',
+        'senha_atual'             => 'senha atual',
+        'ativo'                   => 'ativo',
         'categoria'               => 'categoria',
         'parcelas'                => 'parcelas',
         'fatura_paga'             => 'fatura paga',
