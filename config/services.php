@@ -14,6 +14,16 @@ return [
     |
     */
 
+    /*
+    | Pluggy (Open Finance). As credenciais ficam só no .env; nunca em código, log ou resposta.
+    */
+    'pluggy' => [
+        'url'            => env('PLUGGY_URL', 'https://api.pluggy.ai'),
+        'client_id'      => env('PLUGGY_CLIENT_ID'),
+        'client_secret'  => env('PLUGGY_CLIENT_SECRET'),
+        'webhook_secret' => env('PLUGGY_WEBHOOK_SECRET'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

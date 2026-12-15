@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\Domain\PluggyIndisponivelException;
+use Illuminate\Http\Client\{ConnectionException, PendingRequest, Response};
+use Illuminate\Support\Facades\{Cache, Http};
+
+/**
+ * Cliente da API da Pluggy, com o Http do Laravel (sem SDK).
+ * O client secret e a API key nunca saem daqui: não vão para log, exceção nem resposta.
+ */
+final class PluggyService
+{
+    /** A API key vale 2 horas; guardamos por 1h50. */
+    private const int MINUTOS_DA_API_KEY = 110;
+
+    private const string CHAVE_DO_CACHE = 'pluggy:api_key';
+
+    /**
+     * Token para o Pluggy Connect (vale 30 minutos). Com `itemId`, reconecta uma conexão existente.
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function connectToken(int $userId, ?string $itemId = null): string
+    {
+        $corpo = ['options' => ['clientUserId' => (string) $userId]];
+
+        if ($itemId !== null) {
+            $corpo['itemId'] = $itemId;
+        }
+
+        return (string) $this->enviar('post', '/connect_token', $corpo)->json('accessToken');
+    }
+
+    /**
+     * O item (conexão) na Pluggy, ou null se ele não existe mais.
+     *
+     * @return array<string, mixed>|null
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function item(string $itemId): ?array
+    {
+        $resposta = $this->enviar('get', "/items/{$itemId}", aceitar404: true);
+
+        if ($resposta->notFound()) {
+            return null;
+        }
+
+        /** @var array<string, mixed> */
+        return $resposta->json();
+    }
+
+    /**
+     * Pede uma sincronização do item (a Pluggy aceita 20 por minuto, por IP).
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function sincronizar(string $itemId): void
+    {
+        $this->enviar('patch', "/items/{$itemId}", []);
+    }
+
+    /**
+     * Apaga o item na Pluggy (revoga o acesso ao banco). Já apagado conta como sucesso.
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function apagar(string $itemId): void
+    {
+        $this->enviar('delete', "/items/{$itemId}", aceitar404: true);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $corpo
+     *
+     * @throws PluggyIndisponivelException
+     */
+    private function enviar(string $metodo, string $caminho, ?array $corpo = null, bool $aceitar404 = false): Response
+    {
+        $resposta = $this->chamar($metodo, $caminho, $corpo, $this->apiKey());
+
+        if ($resposta->unauthorized()) {
+            Cache::forget(self::CHAVE_DO_CACHE);
+            $resposta = $this->chamar($metodo, $caminho, $corpo, $this->apiKey());
+        }
+
+        if ($resposta->successful() || ($aceitar404 && $resposta->notFound())) {
+            return $resposta;
+        }
+
+        throw new PluggyIndisponivelException();
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $corpo
+     *
+     * @throws PluggyIndisponivelException
+     */
+    private function chamar(string $metodo, string $caminho, ?array $corpo, string $apiKey): Response
+    {
+        try {
+            $pedido = $this->http()->withHeaders(['X-API-KEY' => $apiKey]);
+
+            return $corpo === null ? $pedido->{$metodo}($caminho) : $pedido->{$metodo}($caminho, $corpo);
+        } catch (ConnectionException) {
+            throw new PluggyIndisponivelException();
+        }
+    }
+
+    /** @throws PluggyIndisponivelException */
+    private function apiKey(): string
+    {
+        $apiKey = Cache::get(self::CHAVE_DO_CACHE);
+
+        if (is_string($apiKey) && $apiKey !== '') {
+            return $apiKey;
+        }
+
+        $clientId     = config('services.pluggy.client_id');
+        $clientSecret = config('services.pluggy.client_secret');
+
+        if (!is_string($clientId) || $clientId === '' || !is_string($clientSecret) || $clientSecret === '') {
+            throw new PluggyIndisponivelException();
+        }
+
+        try {
+            $resposta = $this->http()->post('/auth', ['clientId' => $clientId, 'clientSecret' => $clientSecret]);
+        } catch (ConnectionException) {
+            throw new PluggyIndisponivelException();
+        }
+
+        $apiKey = $resposta->json('apiKey');
+
+        if (!$resposta->successful() || !is_string($apiKey) || $apiKey === '') {
+            throw new PluggyIndisponivelException();
+        }
+
+        Cache::put(self::CHAVE_DO_CACHE, $apiKey, now()->addMinutes(self::MINUTOS_DA_API_KEY));
+
+        return $apiKey;
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::baseUrl((string) config('services.pluggy.url'))
+            ->acceptJson()
+            ->asJson()
+            ->timeout(15);
+    }
+}
