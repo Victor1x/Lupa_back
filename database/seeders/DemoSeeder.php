@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\{Meio, Natureza, TipoConta};
-use App\Models\{Banco, Cartao, CartaoFinal, Categoria, Conta, Lancamento, User};
+use App\Models\{Banco, Cartao, CartaoFinal, Categoria, Conta, Divida, Lancamento, User};
 use App\Services\ParcelamentoService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -77,6 +77,16 @@ final class DemoSeeder extends Seeder
      */
     public const array PARCELADOS = [
         ['data' => '2027-01-29', 'cartao' => 'nubank', 'final' => '4821', 'descricao' => 'Notebook', 'valor' => 300000, 'parcelas' => 3, 'categoria' => 'compras'],
+    ];
+
+    /**
+     * Empréstimos e financiamentos. O "Financiamento celular" está quitado (não aparece no quanto devo).
+     *
+     * @var list<array{banco: string, descricao: string, total: int, restante: int, parcela: int, parcelas_restantes: int, dia_vencimento: int}>
+     */
+    public const array DIVIDAS = [
+        ['banco' => 'c6',          'descricao' => 'Empréstimo pessoal',    'total' => 1200000, 'restante' => 700000, 'parcela' => 50000, 'parcelas_restantes' => 14, 'dia_vencimento' => 10],
+        ['banco' => 'mercadopago', 'descricao' => 'Financiamento celular', 'total' => 360000,  'restante' => 0,      'parcela' => 30000, 'parcelas_restantes' => 0,  'dia_vencimento' => 5],
     ];
 
     public function __construct(private ParcelamentoService $parcelamentos)
@@ -172,6 +182,20 @@ final class DemoSeeder extends Seeder
                     ],
                 );
             }
+        }
+
+        foreach (self::DIVIDAS as $divida) {
+            Divida::query()->updateOrCreate(
+                ['user_id' => $admin->id, 'descricao' => $divida['descricao']],
+                [
+                    'banco_id'           => $bancos[$divida['banco']],
+                    'total'              => $divida['total'],
+                    'restante'           => $divida['restante'],
+                    'parcela'            => $divida['parcela'],
+                    'parcelas_restantes' => $divida['parcelas_restantes'],
+                    'dia_vencimento'     => $divida['dia_vencimento'],
+                ],
+            );
         }
     }
 }
