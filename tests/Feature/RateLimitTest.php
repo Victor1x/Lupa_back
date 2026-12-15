@@ -19,7 +19,7 @@ it('limita as rotas autenticadas a 120 requisições por minuto', function (stri
     esgotar($this->token, $rota);
 
     $this->withToken($this->token)->getJson($rota)->assertTooManyRequests();
-})->with(['/v1/bancos', '/v1/user']);
+})->with(['/v1/bancos', '/v1/perfil']);
 
 it('conta o limite por usuário', function () {
     esgotar($this->token, '/v1/bancos');
@@ -42,7 +42,7 @@ it('aplica o limite também no cadastro', function () {
     $admin = User::factory()->admin()->create();
     $token = tokenDeUsuario($admin);
 
-    esgotar($token, '/v1/user');
+    esgotar($token, '/v1/perfil');
 
     $this->withToken($token)
         ->postJson('/v1/auth/cadastro', [])

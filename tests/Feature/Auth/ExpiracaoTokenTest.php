@@ -14,10 +14,10 @@ it('o token do login vale 20 minutos', function () {
     $token = $resposta->json('data.token');
 
     $this->travel(19)->minutes();
-    $this->withToken($token)->getJson('/v1/user')->assertOk();
+    $this->withToken($token)->getJson('/v1/perfil')->assertOk();
 
     $this->app['auth']->forgetGuards();
 
     $this->travel(2)->minutes();
-    $this->withToken($token)->getJson('/v1/user')->assertUnauthorized();
+    $this->withToken($token)->getJson('/v1/perfil')->assertUnauthorized();
 });
