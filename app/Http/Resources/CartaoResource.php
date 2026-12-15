@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\{Cartao, CartaoFinal};
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Cartão para os selects do formulário: dados do cartão e os números (físico e virtuais).
+ *
+ * @property Cartao $resource
+ */
+final class CartaoResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        $cartao = $this->resource;
+
+        return [
+            'id'             => $cartao->id,
+            'nome'           => $cartao->nome,
+            'banco'          => $cartao->banco->slug,
+            'limite'         => $cartao->limite,
+            'dia_fechamento' => $cartao->dia_fechamento,
+            'dia_vencimento' => $cartao->dia_vencimento,
+            'finais'         => $cartao->finais->sortBy('final')->values()->map(fn (CartaoFinal $final): array => [
+                'id'      => $final->id,
+                'final'   => $final->final,
+                'virtual' => $final->virtual,
+                'apelido' => $final->apelido,
+            ])->all(),
+        ];
+    }
+}

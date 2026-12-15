@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\{Builder, Model};
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * A competência não é preenchida por quem cria o lançamento: ela é sempre
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $competencia
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Banco $banco
  * @property-read \App\Models\Cartao|null $cartao
  * @property-read \App\Models\CartaoFinal|null $cartaoFinal
@@ -46,6 +48,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static \Database\Factories\LancamentoFactory factory($count = null, $state = [])
  * @method static Builder<static>|Lancamento newModelQuery()
  * @method static Builder<static>|Lancamento newQuery()
+ * @method static Builder<static>|Lancamento onlyTrashed()
  * @method static Builder<static>|Lancamento query()
  * @method static Builder<static>|Lancamento whereBancoId($value)
  * @method static Builder<static>|Lancamento whereCartaoFinalId($value)
@@ -54,6 +57,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento whereCompetencia($value)
  * @method static Builder<static>|Lancamento whereCreatedAt($value)
  * @method static Builder<static>|Lancamento whereData($value)
+ * @method static Builder<static>|Lancamento whereDeletedAt($value)
  * @method static Builder<static>|Lancamento whereDescricao($value)
  * @method static Builder<static>|Lancamento whereFaturaCartaoId($value)
  * @method static Builder<static>|Lancamento whereFaturaCompetencia($value)
@@ -67,6 +71,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento whereUpdatedAt($value)
  * @method static Builder<static>|Lancamento whereUserId($value)
  * @method static Builder<static>|Lancamento whereValor($value)
+ * @method static Builder<static>|Lancamento withTrashed(bool $withTrashed = true)
+ * @method static Builder<static>|Lancamento withoutTrashed()
  * @mixin \Eloquent
  */
 #[Fillable(['user_id', 'banco_id', 'cartao_id', 'cartao_final_id', 'categoria_id', 'parcelamento', 'parcela', 'parcelas', 'fatura_cartao_id', 'fatura_competencia', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
@@ -74,6 +80,7 @@ class Lancamento extends Model
 {
     /** @use HasFactory<LancamentoFactory> */
     use HasFactory;
+    use SoftDeletes;
 
     protected static function booted(): void
     {
