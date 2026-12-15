@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Cartao, Categoria, Conta, Lancamento, User};
+use App\Models\{Cartao, CartaoFinal, Categoria, Conta, Lancamento, User};
 use Database\Seeders\{AdminSeeder, DemoSeeder};
 
 beforeEach(function () {
@@ -41,6 +41,19 @@ it('grava a categoria só nos gastos de demonstração', function () {
         ->and(Categoria::query()->count())->toBe(10);
 });
 
+it('grava os números dos cartões e liga as compras a eles', function () {
+    $this->seed(AdminSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $admin = User::query()->where('username', 'chefe')->firstOrFail();
+    $uber  = $admin->lancamentos()->where('descricao', 'Uber')->firstOrFail();
+
+    expect(CartaoFinal::query()->count())->toBe(count(DemoSeeder::FINAIS))
+        ->and($uber->cartaoFinal?->final)->toBe('5678')
+        ->and($uber->cartaoFinal?->virtual)->toBeTrue()
+        ->and($admin->lancamentos()->whereNotNull('cartao_final_id')->count())->toBe(5);
+});
+
 it('não duplica ao rodar duas vezes', function () {
     $this->seed(AdminSeeder::class);
     $this->seed(DemoSeeder::class);
@@ -48,7 +61,8 @@ it('não duplica ao rodar duas vezes', function () {
 
     expect(Conta::query()->count())->toBe(count(DemoSeeder::CONTAS))
         ->and(Cartao::query()->count())->toBe(count(DemoSeeder::CARTOES))
-        ->and(Lancamento::query()->count())->toBe(count(DemoSeeder::LANCAMENTOS));
+        ->and(Lancamento::query()->count())->toBe(count(DemoSeeder::LANCAMENTOS))
+        ->and(CartaoFinal::query()->count())->toBe(count(DemoSeeder::FINAIS));
 });
 
 it('não cria contas quando o admin não existe', function () {

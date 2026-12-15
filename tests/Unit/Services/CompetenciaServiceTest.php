@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\Cartao;
+use App\Models\{Cartao, Lancamento};
 use App\Services\CompetenciaService;
 use Illuminate\Support\Carbon;
 
@@ -26,3 +26,54 @@ it('calcula o mês da fatura pelo dia de fechamento', function (string $data, in
     'fechamento no dia 1'                        => ['2026-12-01', 1, '2027-01'],
     'janeiro 31 não pula fevereiro'              => ['2027-01-31', 30, '2027-02'],
 ]);
+
+describe('recálculo ao mudar o fechamento', function () {
+    beforeEach(function () {
+        Carbon::setTestNow(Carbon::parse('2026-12-20 12:00:00', 'America/Sao_Paulo'));
+        $this->cartao = Cartao::factory()->fechaNoDia(28)->create();
+    });
+
+    it('move a compra para a fatura certa', function () {
+        $compra = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-12-15']);
+        expect($compra->competencia)->toBe('2026-12');
+
+        $this->cartao->update(['dia_fechamento' => 10]);
+
+        expect($compra->fresh()?->competencia)->toBe('2027-01');
+    });
+
+    it('recalcula a partir do 1º dia do mês anterior', function () {
+        $novembro = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-11-01']);
+
+        $this->cartao->update(['dia_fechamento' => 1]);
+
+        expect($novembro->fresh()?->competencia)->toBe('2026-12');
+    });
+
+    it('não mexe nas compras antigas', function () {
+        $outubro = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-10-31']);
+        expect($outubro->competencia)->toBe('2026-11');
+
+        $this->cartao->update(['dia_fechamento' => 1]);
+
+        expect($outubro->fresh()?->competencia)->toBe('2026-11');
+    });
+
+    it('não recalcula quando muda outro campo', function () {
+        $compra = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-12-15']);
+        Lancamento::query()->whereKey($compra->id)->update(['competencia' => '1999-01']);
+
+        $this->cartao->update(['limite' => 1]);
+
+        expect($compra->fresh()?->competencia)->toBe('1999-01');
+    });
+
+    it('não mexe nas compras de outro cartão', function () {
+        $outro  = Cartao::factory()->fechaNoDia(28)->create();
+        $compra = Lancamento::factory()->noCartao($outro)->create(['data' => '2026-12-15']);
+
+        $this->cartao->update(['dia_fechamento' => 10]);
+
+        expect($compra->fresh()?->competencia)->toBe('2026-12');
+    });
+});
