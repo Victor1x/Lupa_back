@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Banco $banco
  * @property-read \App\Models\Conexao|null $conexao
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Fatura> $faturas
+ * @property-read int|null $faturas_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\CartaoFinal> $finais
  * @property-read int|null $finais_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lancamento> $lancamentos
@@ -108,5 +110,15 @@ class Cartao extends Model
     public function lancamentos(): HasMany
     {
         return $this->hasMany(Lancamento::class);
+    }
+
+    /**
+     * Faturas fechadas que o banco informou (12.4).
+     *
+     * @return HasMany<Fatura, $this>
+     */
+    public function faturas(): HasMany
+    {
+        return $this->hasMany(Fatura::class);
     }
 }
