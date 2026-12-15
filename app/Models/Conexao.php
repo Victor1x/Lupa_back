@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
  * @property string|null $erro
  * @property \Illuminate\Support\Carbon|null $sincronizado_em
  * @property \Illuminate\Support\Carbon|null $proxima_sincronizacao_em
+ * @property \Illuminate\Support\Carbon|null $lancamentos_importados_em
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
@@ -44,6 +45,7 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao whereDeletedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao whereErro($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao whereLancamentosImportadosEm($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao wherePluggyItemId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao whereProximaSincronizacaoEm($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Conexao whereSincronizadoEm($value)
@@ -58,6 +60,7 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
 #[Fillable([
     'user_id', 'pluggy_item_id', 'conector_id', 'conector_nome', 'banco_id',
     'status', 'status_execucao', 'erro', 'sincronizado_em', 'proxima_sincronizacao_em',
+    'lancamentos_importados_em',
 ])]
 class Conexao extends Model
 {
@@ -74,6 +77,8 @@ class Conexao extends Model
             'status'                   => StatusConexao::class,
             'sincronizado_em'          => 'datetime',
             'proxima_sincronizacao_em' => 'datetime',
+
+            'lancamentos_importados_em' => 'datetime',
         ];
     }
 
