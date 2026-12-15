@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Enums\{Meio, Natureza};
-use App\Exceptions\Domain\FinalDeOutroCartaoException;
+use App\Exceptions\Domain\{FinalDeOutroCartaoException, PagamentoDeFaturaInvalidoException};
 use App\Services\CompetenciaService;
 use Database\Factories\LancamentoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,6 +21,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $cartao_id
  * @property int|null $cartao_final_id
  * @property int|null $categoria_id
+ * @property string|null $parcelamento
+ * @property int|null $parcela
+ * @property int|null $parcelas
+ * @property int|null $fatura_cartao_id
+ * @property string|null $fatura_competencia
  * @property Natureza $natureza
  * @property Meio $meio
  * @property string $descricao
@@ -34,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read \App\Models\Cartao|null $cartao
  * @property-read \App\Models\CartaoFinal|null $cartaoFinal
  * @property-read \App\Models\Categoria|null $categoria
+ * @property-read \App\Models\Cartao|null $faturaCartao
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Lancamento doBanco(?int $bancoId)
  * @method static Builder<static>|Lancamento doUsuario(\App\Models\User $user)
@@ -49,16 +55,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento whereCreatedAt($value)
  * @method static Builder<static>|Lancamento whereData($value)
  * @method static Builder<static>|Lancamento whereDescricao($value)
+ * @method static Builder<static>|Lancamento whereFaturaCartaoId($value)
+ * @method static Builder<static>|Lancamento whereFaturaCompetencia($value)
  * @method static Builder<static>|Lancamento whereHora($value)
  * @method static Builder<static>|Lancamento whereId($value)
  * @method static Builder<static>|Lancamento whereMeio($value)
  * @method static Builder<static>|Lancamento whereNatureza($value)
+ * @method static Builder<static>|Lancamento whereParcela($value)
+ * @method static Builder<static>|Lancamento whereParcelamento($value)
+ * @method static Builder<static>|Lancamento whereParcelas($value)
  * @method static Builder<static>|Lancamento whereUpdatedAt($value)
  * @method static Builder<static>|Lancamento whereUserId($value)
  * @method static Builder<static>|Lancamento whereValor($value)
  * @mixin \Eloquent
  */
-#[Fillable(['user_id', 'banco_id', 'cartao_id', 'cartao_final_id', 'categoria_id', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
+#[Fillable(['user_id', 'banco_id', 'cartao_id', 'cartao_final_id', 'categoria_id', 'parcelamento', 'parcela', 'parcelas', 'fatura_cartao_id', 'fatura_competencia', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
 class Lancamento extends Model
 {
     /** @use HasFactory<LancamentoFactory> */
@@ -68,6 +79,7 @@ class Lancamento extends Model
     {
         static::saving(function (Lancamento $lancamento): void {
             $lancamento->conferirNumeroDoCartao();
+            $lancamento->conferirFaturaPaga();
 
             if ($lancamento->isDirty('cartao_id')) {
                 $lancamento->unsetRelation('cartao');
@@ -86,6 +98,8 @@ class Lancamento extends Model
             'meio'     => Meio::class,
             'valor'    => 'integer',
             'data'     => 'date',
+            'parcela'  => 'integer',
+            'parcelas' => 'integer',
         ];
     }
 
@@ -111,6 +125,16 @@ class Lancamento extends Model
     public function cartaoFinal(): BelongsTo
     {
         return $this->belongsTo(CartaoFinal::class);
+    }
+
+    /**
+     * Cartão da fatura que este pagamento paga.
+     *
+     * @return BelongsTo<Cartao, $this>
+     */
+    public function faturaCartao(): BelongsTo
+    {
+        return $this->belongsTo(Cartao::class, 'fatura_cartao_id');
     }
 
     /** @return BelongsTo<Categoria, $this> */
@@ -141,6 +165,44 @@ class Lancamento extends Model
 
         if ($this->cartao_id !== $cartaoDoNumero) {
             throw new FinalDeOutroCartaoException();
+        }
+    }
+
+    /**
+     * Pagamento ligado a uma fatura: cartão e mês juntos, só em pagamento de fatura,
+     * mês no formato AAAA-MM e cartão do mesmo usuário. Sem os dois campos, é aceito.
+     *
+     * @throws PagamentoDeFaturaInvalidoException
+     */
+    private function conferirFaturaPaga(): void
+    {
+        if (!$this->isDirty(['fatura_cartao_id', 'fatura_competencia', 'natureza', 'user_id'])) {
+            return;
+        }
+
+        $temCartao = $this->fatura_cartao_id !== null;
+        $temMes    = $this->fatura_competencia !== null;
+
+        if (!$temCartao && !$temMes) {
+            return;
+        }
+
+        if ($temCartao !== $temMes) {
+            throw new PagamentoDeFaturaInvalidoException('Informe o cartão e o mês da fatura paga.');
+        }
+
+        if ($this->natureza !== Natureza::PagamentoFatura) {
+            throw new PagamentoDeFaturaInvalidoException('Só pagamento de fatura pode indicar a fatura paga.');
+        }
+
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $this->fatura_competencia) !== 1) {
+            throw new PagamentoDeFaturaInvalidoException('O mês da fatura paga deve estar no formato AAAA-MM.');
+        }
+
+        $donoDoCartao = Cartao::query()->whereKey($this->fatura_cartao_id)->value('user_id');
+
+        if ($donoDoCartao === null || (int) $donoDoCartao !== $this->user_id) {
+            throw new PagamentoDeFaturaInvalidoException('Este cartão não é seu.');
         }
     }
 

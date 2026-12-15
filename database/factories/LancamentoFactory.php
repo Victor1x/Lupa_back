@@ -21,17 +21,22 @@ class LancamentoFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id'         => User::factory(),
-            'banco_id'        => Banco::factory(),
-            'cartao_id'       => null,
-            'cartao_final_id' => null,
-            'categoria_id'    => null,
-            'natureza'        => Natureza::Gasto,
-            'meio'            => Meio::Pix,
-            'descricao'       => fake()->words(2, true),
-            'valor'           => fake()->numberBetween(100, 100_000),
-            'data'            => '2026-12-10',
-            'hora'            => null,
+            'user_id'            => User::factory(),
+            'banco_id'           => Banco::factory(),
+            'cartao_id'          => null,
+            'cartao_final_id'    => null,
+            'categoria_id'       => null,
+            'parcelamento'       => null,
+            'parcela'            => null,
+            'parcelas'           => null,
+            'fatura_cartao_id'   => null,
+            'fatura_competencia' => null,
+            'natureza'           => Natureza::Gasto,
+            'meio'               => Meio::Pix,
+            'descricao'          => fake()->words(2, true),
+            'valor'              => fake()->numberBetween(100, 100_000),
+            'data'               => '2026-12-10',
+            'hora'               => null,
         ];
     }
 
@@ -86,6 +91,19 @@ class LancamentoFactory extends Factory
     public function pagamentoFatura(): static
     {
         return $this->state(['natureza' => Natureza::PagamentoFatura]);
+    }
+
+    /** Pagamento ligado à fatura de um cartão (cartão e mês que ele paga). */
+    public function pagaFatura(Cartao $cartao, string $competencia): static
+    {
+        return $this->state([
+            'natureza'           => Natureza::PagamentoFatura,
+            'meio'               => Meio::Debito,
+            'user_id'            => $cartao->user_id,
+            'banco_id'           => $cartao->banco_id,
+            'fatura_cartao_id'   => $cartao->id,
+            'fatura_competencia' => $competencia,
+        ]);
     }
 
     public function resgate(): static
