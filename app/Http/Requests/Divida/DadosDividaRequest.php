@@ -34,6 +34,24 @@ abstract class DadosDividaRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        return [...$this->regras(), ...$this->daPluggy() ? array_fill_keys(self::DO_BANCO, ['prohibited']) : []];
+    }
+
+    /**
+     * Campos que vêm do banco numa dívida da Pluggy (12.4): não são editados à mão. A
+     * descrição continua editável.
+     */
+    public const array DO_BANCO = ['banco', 'total', 'restante', 'parcela', 'parcelas_restantes', 'dia_vencimento'];
+
+    /** A dívida editada veio da Pluggy? Ao criar, nunca. */
+    protected function daPluggy(): bool
+    {
+        return false;
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function regras(): array
+    {
         $presenca = $this->presenca();
 
         return [
@@ -55,6 +73,18 @@ abstract class DadosDividaRequest extends FormRequest
 
     /** @return array<string, string> */
     public function messages(): array
+    {
+        $doBanco = [];
+
+        foreach ($this->daPluggy() ? self::DO_BANCO : [] as $campo) {
+            $doBanco[$campo . '.prohibited'] = 'Vem do banco: atualize pela conexão.';
+        }
+
+        return [...$this->mensagens(), ...$doBanco];
+    }
+
+    /** @return array<string, string> */
+    private function mensagens(): array
     {
         return [
             'descricao.unique' => 'Você já tem uma dívida com esta descrição.',

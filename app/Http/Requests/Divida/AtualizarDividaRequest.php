@@ -27,6 +27,11 @@ final class AtualizarDividaRequest extends DadosDividaRequest
         return $this->divida ?? throw new \LogicException('A dívida só existe depois da validação.');
     }
 
+    protected function daPluggy(): bool
+    {
+        return $this->divida()->daPluggy();
+    }
+
     protected function presenca(): string
     {
         return 'sometimes';
