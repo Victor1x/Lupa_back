@@ -86,7 +86,7 @@ it('responde 404 para banco que não existe', function () {
 
 it('responde 404 para mês sem lançamentos', function () {
     $this->withToken(tokenDeUsuario($this->admin))
-        ->getJson('/v1/painel/resumo?mes=2027-02')
+        ->getJson('/v1/painel/resumo?mes=2027-06')
         ->assertNotFound()
         ->assertExactJson(['message' => 'Nenhum lançamento encontrado.', 'code' => 'LANCAMENTOS_NAO_ENCONTRADOS']);
 });

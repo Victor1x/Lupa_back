@@ -5,8 +5,10 @@ use App\DTOs\Painel\{CartoesData, FiltroPainelData};
 use App\Enums\Meio;
 use App\Exceptions\Domain\CartoesNaoEncontradosException;
 use App\Models\{Banco, Cartao, CartaoFinal, Lancamento, User};
+use Illuminate\Support\Carbon;
 
 beforeEach(function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-15 12:00:00', 'America/Sao_Paulo'));
     $this->usuario = User::factory()->create();
     $this->banco   = Banco::factory()->create(['nome' => 'Nubank', 'slug' => 'nubank']);
     $this->cartao  = Cartao::factory()->for($this->usuario)->for($this->banco)->create(['limite' => 100000, 'dia_fechamento' => 28]);
@@ -153,3 +155,27 @@ it('lança exceção quando não há compra no cartão no mês', function () {
 
     calcularCartoes($this->usuario);
 })->throws(CartoesNaoEncontradosException::class);
+
+it('conta as faturas futuras e as parcelas no uso do limite', function () {
+    Lancamento::factory()->noCartao($this->cartao)->create(['valor' => 10000, 'data' => '2026-12-05']);
+    Lancamento::factory()->noCartao($this->cartao)->create(['valor' => 20000, 'data' => '2027-01-10']);
+
+    $card = calcularCartoes($this->usuario)->cartoes[0];
+
+    expect($card['fatura'])->toBe(10000)
+        ->and($card['em_aberto'])->toBe(30000)
+        ->and($card['disponivel'])->toBe(70000)
+        ->and($card['uso_limite'])->toBe(30.0);
+});
+
+it('não conta fatura paga nem fatura de outro cartão no em aberto', function () {
+    $outro = Cartao::factory()->fechaNoDia(28)->for($this->usuario)->for($this->banco)->create(['nome' => 'Outro']);
+    Lancamento::factory()->noCartao($this->cartao)->create(['valor' => 10000, 'data' => '2026-11-10']);
+    Lancamento::factory()->noCartao($this->cartao)->create(['valor' => 5000, 'data' => '2026-12-05']);
+    Lancamento::factory()->noCartao($outro)->create(['valor' => 7000, 'data' => '2026-12-05']);
+    Lancamento::factory()->pagaFatura($this->cartao, '2026-11')->create(['valor' => 10000]);
+
+    $card = collect(calcularCartoes($this->usuario)->cartoes)->firstWhere('id', $this->cartao->id);
+
+    expect($card['em_aberto'])->toBe(5000);
+});

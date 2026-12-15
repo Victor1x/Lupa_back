@@ -3,7 +3,7 @@
 namespace App\DTOs\Painel;
 
 /**
- * Cartões com compra no mês: fatura, limite disponível, uso do limite e o gasto de cada número, em centavos.
+ * Cartões com compra no mês: fatura do mês, o que falta pagar hoje (em aberto), limite disponível, uso do limite e o gasto de cada número, em centavos.
  */
 final readonly class CartoesData
 {
@@ -16,6 +16,7 @@ final readonly class CartoesData
      *     dia_fechamento: int,
      *     dia_vencimento: int,
      *     fatura: int,
+     *     em_aberto: int,
      *     disponivel: int,
      *     uso_limite: float,
      *     sem_final: int,

@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Enums\{Meio, Natureza, TipoConta};
 use App\Models\{Banco, Cartao, CartaoFinal, Categoria, Conta, Lancamento, User};
+use App\Services\ParcelamentoService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -46,7 +48,9 @@ final class DemoSeeder extends Seeder
      * Datas fixas para a verificação dar sempre o mesmo resultado.
      * `cartao` é o banco do cartão usado (só quando meio = cartao).
      *
-     * @var list<array{data: string, banco: string, cartao: ?string, meio: Meio, natureza: Natureza, descricao: string, valor: int, categoria?: string, final?: string}>
+     * `paga_fatura` = [banco do cartão, competência] da fatura que um pagamento paga.
+     *
+     * @var list<array{data: string, banco: string, cartao: ?string, meio: Meio, natureza: Natureza, descricao: string, valor: int, categoria?: string, final?: string, paga_fatura?: array{0: string, 1: string}}>
      */
     public const array LANCAMENTOS = [
         ['data' => '2026-12-05', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Supermercado',     'valor' => 45230, 'categoria' => 'mercado', 'final' => '4821'],
@@ -61,9 +65,23 @@ final class DemoSeeder extends Seeder
         ['data' => '2026-12-20', 'banco' => 'c6',          'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::TransferenciaTerceiros, 'descricao' => 'Pix para mãe',     'valor' => 20000],
         ['data' => '2026-12-06', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::EntreContas,            'descricao' => 'Nubank → C6',      'valor' => 50000],
         ['data' => '2026-12-07', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Aplicacao,              'descricao' => 'Caixinha',         'valor' => 100000],
-        ['data' => '2026-12-06', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Debito, 'natureza' => Natureza::PagamentoFatura,        'descricao' => 'Fatura Nubank',    'valor' => 60000],
+        ['data' => '2026-12-06', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Debito, 'natureza' => Natureza::PagamentoFatura,        'descricao' => 'Fatura Nubank',    'valor' => 60000, 'paga_fatura' => ['nubank', '2026-11']],
         ['data' => '2026-12-18', 'banco' => 'mercadopago', 'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Resgate,                'descricao' => 'Resgate caixinha', 'valor' => 30000],
     ];
+
+    /**
+     * Compras parceladas (um lançamento por parcela, via ParcelamentoService::planejar).
+     * Em 29/01/2027 para não mudar os números de dezembro e janeiro já conferidos.
+     *
+     * @var list<array{data: string, cartao: string, final: string, descricao: string, valor: int, parcelas: int, categoria: string}>
+     */
+    public const array PARCELADOS = [
+        ['data' => '2027-01-29', 'cartao' => 'nubank', 'final' => '4821', 'descricao' => 'Notebook', 'valor' => 300000, 'parcelas' => 3, 'categoria' => 'compras'],
+    ];
+
+    public function __construct(private ParcelamentoService $parcelamentos)
+    {
+    }
 
     public function run(): void
     {
@@ -120,12 +138,40 @@ final class DemoSeeder extends Seeder
                     'cartao_final_id' => isset($lancamento['final'], $lancamento['cartao'])
                         ? $finais[$lancamento['cartao']][$lancamento['final']] ?? throw new \LogicException("Número {$lancamento['final']} não está em FINAIS.")
                         : null,
-                    'categoria_id' => isset($lancamento['categoria']) ? $categorias[$lancamento['categoria']] : null,
-                    'meio'         => $lancamento['meio'],
-                    'natureza'     => $lancamento['natureza'],
-                    'valor'        => $lancamento['valor'],
+                    'categoria_id'       => isset($lancamento['categoria']) ? $categorias[$lancamento['categoria']] : null,
+                    'fatura_cartao_id'   => isset($lancamento['paga_fatura']) ? $cartoes[$lancamento['paga_fatura'][0]]->id : null,
+                    'fatura_competencia' => $lancamento['paga_fatura'][1] ?? null,
+                    'meio'               => $lancamento['meio'],
+                    'natureza'           => $lancamento['natureza'],
+                    'valor'              => $lancamento['valor'],
                 ],
             );
+        }
+
+        foreach (self::PARCELADOS as $compra) {
+            $cartao       = $cartoes[$compra['cartao']];
+            $parcelamento = Lancamento::query()
+                ->where('user_id', $admin->id)
+                ->where('descricao', $compra['descricao'])
+                ->value('parcelamento') ?? (string) Str::uuid();
+
+            foreach ($this->parcelamentos->planejar($compra['valor'], $compra['parcelas'], CarbonImmutable::parse($compra['data'])) as $parcela) {
+                Lancamento::query()->updateOrCreate(
+                    ['user_id' => $admin->id, 'descricao' => $compra['descricao'], 'parcela' => $parcela['parcela']],
+                    [
+                        'data'            => $parcela['data'],
+                        'banco_id'        => $cartao->banco_id,
+                        'cartao_id'       => $cartao->id,
+                        'cartao_final_id' => $finais[$compra['cartao']][$compra['final']],
+                        'categoria_id'    => $categorias[$compra['categoria']],
+                        'meio'            => Meio::Cartao,
+                        'natureza'        => Natureza::Gasto,
+                        'valor'           => $parcela['valor'],
+                        'parcelamento'    => $parcelamento,
+                        'parcelas'        => $compra['parcelas'],
+                    ],
+                );
+            }
         }
     }
 }
