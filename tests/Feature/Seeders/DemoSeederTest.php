@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Cartao, Conta, Lancamento, User};
+use App\Models\{Cartao, Categoria, Conta, Lancamento, User};
 use Database\Seeders\{AdminSeeder, DemoSeeder};
 
 beforeEach(function () {
@@ -27,6 +27,18 @@ it('cria os cartões e os lançamentos de demonstração do admin', function () 
         ->and($admin->lancamentos()->count())->toBe(count(DemoSeeder::LANCAMENTOS))
         ->and($admin->lancamentos()->where('descricao', 'Presente')->value('competencia'))->toBe('2027-01')
         ->and($admin->lancamentos()->where('descricao', 'Jantar')->value('competencia'))->toBe('2026-12');
+});
+
+it('grava a categoria só nos gastos de demonstração', function () {
+    $this->seed(AdminSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $admin = User::query()->where('username', 'chefe')->firstOrFail();
+
+    expect($admin->lancamentos()->where('descricao', 'Supermercado')->firstOrFail()->categoria?->slug)->toBe('mercado')
+        ->and($admin->lancamentos()->whereNotNull('categoria_id')->count())->toBe(7)
+        ->and($admin->lancamentos()->where('natureza', '!=', 'gasto')->whereNotNull('categoria_id')->count())->toBe(0)
+        ->and(Categoria::query()->count())->toBe(10);
 });
 
 it('não duplica ao rodar duas vezes', function () {
