@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property int $user_id
  * @property int $banco_id
+ * @property int|null $conexao_id
+ * @property string|null $pluggy_loan_id
  * @property string $descricao
  * @property int $total
  * @property int $restante
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Banco $banco
+ * @property-read \App\Models\Conexao|null $conexao
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Divida doBanco(?int $bancoId)
  * @method static Builder<static>|Divida doUsuario(\App\Models\User $user)
@@ -36,6 +39,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Divida onlyTrashed()
  * @method static Builder<static>|Divida query()
  * @method static Builder<static>|Divida whereBancoId($value)
+ * @method static Builder<static>|Divida whereConexaoId($value)
  * @method static Builder<static>|Divida whereCreatedAt($value)
  * @method static Builder<static>|Divida whereDeletedAt($value)
  * @method static Builder<static>|Divida whereDescricao($value)
@@ -43,6 +47,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Divida whereId($value)
  * @method static Builder<static>|Divida whereParcela($value)
  * @method static Builder<static>|Divida whereParcelasRestantes($value)
+ * @method static Builder<static>|Divida wherePluggyLoanId($value)
  * @method static Builder<static>|Divida whereRestante($value)
  * @method static Builder<static>|Divida whereTotal($value)
  * @method static Builder<static>|Divida whereUpdatedAt($value)
@@ -51,7 +56,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Divida withoutTrashed()
  * @mixin \Eloquent
  */
-#[Fillable(['user_id', 'banco_id', 'descricao', 'total', 'restante', 'parcela', 'parcelas_restantes', 'dia_vencimento'])]
+#[Fillable(['user_id', 'banco_id', 'conexao_id', 'pluggy_loan_id', 'descricao', 'total', 'restante', 'parcela', 'parcelas_restantes', 'dia_vencimento'])]
 class Divida extends Model
 {
     /** @use HasFactory<DividaFactory> */
@@ -87,6 +92,18 @@ class Divida extends Model
     public function banco(): BelongsTo
     {
         return $this->belongsTo(Banco::class);
+    }
+
+    /** @return BelongsTo<Conexao, $this> */
+    public function conexao(): BelongsTo
+    {
+        return $this->belongsTo(Conexao::class);
+    }
+
+    /** Veio da Pluggy (12.4)? Então total, restante, parcela, parcelas e dia não são editados à mão. */
+    public function daPluggy(): bool
+    {
+        return $this->pluggy_loan_id !== null;
     }
 
     /**

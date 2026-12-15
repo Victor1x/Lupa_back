@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\OrigemDado;
+
 use App\Models\Divida;
 use App\Services\DividaService;
 use Illuminate\Http\Request;
@@ -28,6 +30,8 @@ final class DividaResource extends JsonResource
             'proximo_vencimento' => $servico->proximoVencimento($divida, $servico->hoje())->toDateString(),
             'percentual_pago'    => $servico->percentualPago($divida),
             'quitada'            => $divida->restante === 0,
+            'origem'             => OrigemDado::do($divida->pluggy_loan_id)->value,
+            'conexao_id'         => $divida->conexao_id,
         ];
     }
 }

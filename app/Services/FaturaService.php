@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Enums\{Natureza, SituacaoFatura};
-use App\Models\{Cartao, Lancamento, User};
+use App\Models\{Cartao, Fatura, Lancamento, User};
 use Carbon\{CarbonImmutable, CarbonInterface};
 use Illuminate\Support\Collection;
 
@@ -67,7 +67,7 @@ final class FaturaService
      * dão restante 0, ou seja, fatura paga, que não aparece e não abate as outras.
      *
      * @param  Collection<int, Cartao>                                                                                                        $cartoes
-     * @return array<int, list<array{competencia: string, vencimento: string, situacao: SituacaoFatura, valor: int, pago: int, restante: int}>> por id do cartão
+     * @return array<int, list<array{competencia: string, vencimento: string, situacao: SituacaoFatura, valor: int, pago: int, restante: int, origem: string}>> por id do cartão
      */
     public function emAberto(User $user, Collection $cartoes, CarbonImmutable $hoje): array
     {
@@ -105,32 +105,80 @@ final class FaturaService
                 $pagos[(int) $pagamento->fatura_cartao_id][$pagamento->fatura_competencia] = (int) $pagamento->valor;
             });
 
+        // Faturas fechadas que o banco informou (12.4): mandam no valor, no vencimento e na situação.
+        $doBanco = [];
+
+        Fatura::query()->whereIn('cartao_id', $ids)->get()->each(function (Fatura $fatura) use (&$doBanco): void {
+            $doBanco[$fatura->cartao_id][$fatura->competencia] = $fatura;
+        });
+
+        $calculadas = [];
+
+        foreach ($compras as $compra) {
+            $calculadas[(int) $compra->cartao_id][$compra->competencia] = (int) $compra->valor;
+        }
+
         $porId     = $cartoes->keyBy('id');
         $resultado = [];
 
-        foreach ($compras as $compra) {
-            $valor = (int) $compra->valor;
-
+        foreach ($ids as $id) {
             /** @var Cartao $cartao */
-            $cartao   = $porId->get((int) $compra->cartao_id);
-            $pago     = $pagos[$cartao->id][$compra->competencia] ?? 0;
-            $restante = max(0, $valor - $pago);
-            $situacao = $this->situacao($cartao, $compra->competencia, $restante, $hoje);
+            $cartao       = $porId->get($id);
+            $competencias = array_unique([...array_keys($calculadas[$id] ?? []), ...array_keys($doBanco[$id] ?? [])]);
+            sort($competencias);
 
-            if ($situacao === SituacaoFatura::Paga) {
-                continue;
+            foreach ($competencias as $competencia) {
+                $pagoNoLupa = $pagos[$id][$competencia] ?? 0;
+                $fatura     = $this->fatura($cartao, $competencia, $calculadas[$id][$competencia] ?? 0, $pagoNoLupa, $doBanco[$id][$competencia] ?? null, $hoje);
+
+                if ($fatura['situacao'] !== SituacaoFatura::Paga) {
+                    $resultado[$id][] = $fatura;
+                }
             }
-
-            $resultado[$cartao->id][] = [
-                'competencia' => $compra->competencia,
-                'vencimento'  => $this->vencimento($cartao, $compra->competencia)->toDateString(),
-                'situacao'    => $situacao,
-                'valor'       => $valor,
-                'pago'        => $pago,
-                'restante'    => $restante,
-            ];
         }
 
         return $resultado;
+    }
+
+    /**
+     * Uma fatura do cartão. Com a fatura do banco: total e vencimento dela, e o pago é o maior
+     * entre o que o banco informa e os pagamentos ligados no Lupa (nunca soma: seria o mesmo
+     * dinheiro contado duas vezes). Sem ela: calculada pelas compras, como antes.
+     *
+     * @return array{competencia: string, vencimento: string, situacao: SituacaoFatura, valor: int, pago: int, restante: int, origem: string}
+     */
+    private function fatura(Cartao $cartao, string $competencia, int $calculada, int $pagoNoLupa, ?Fatura $doBanco, CarbonImmutable $hoje): array
+    {
+        if ($doBanco === null) {
+            $restante = max(0, $calculada - $pagoNoLupa);
+
+            return [
+                'competencia' => $competencia,
+                'vencimento'  => $this->vencimento($cartao, $competencia)->toDateString(),
+                'situacao'    => $this->situacao($cartao, $competencia, $restante, $hoje),
+                'valor'       => $calculada,
+                'pago'        => $pagoNoLupa,
+                'restante'    => $restante,
+                'origem'      => 'calculada',
+            ];
+        }
+
+        $pago       = max($doBanco->pago, $pagoNoLupa);
+        $restante   = max(0, $doBanco->total - $pago);
+        $vencimento = CarbonImmutable::parse($doBanco->vencimento->toDateString(), (string) config('app.timezone_negocio'));
+
+        return [
+            'competencia' => $competencia,
+            'vencimento'  => $vencimento->toDateString(),
+            'situacao'    => match (true) {
+                $restante <= 0                  => SituacaoFatura::Paga,
+                $hoje->greaterThan($vencimento) => SituacaoFatura::Atrasada,
+                default                         => SituacaoFatura::Fechada,
+            },
+            'valor'    => $doBanco->total,
+            'pago'     => $pago,
+            'restante' => $restante,
+            'origem'   => 'banco',
+        ];
     }
 }

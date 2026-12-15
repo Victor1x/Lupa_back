@@ -32,6 +32,8 @@ it('devolve a dívida', function () {
             'proximo_vencimento' => '2027-01-10',
             'percentual_pago'    => 41.7,
             'quitada'            => false,
+            'origem'             => 'manual',
+            'conexao_id'         => null,
         ]]);
 });
 

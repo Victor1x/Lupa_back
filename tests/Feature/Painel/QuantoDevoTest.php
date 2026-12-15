@@ -42,18 +42,18 @@ it('devolve as faturas não pagas e as parcelas de hoje', function () {
                 [
                     'id'      => $this->ids['c6'], 'nome' => 'C6 Carbon', 'banco' => 'c6', 'em_aberto' => 12000,
                     'faturas' => [
-                        ['competencia' => '2026-12', 'vencimento' => '2026-12-20', 'situacao' => 'fechada', 'valor' => 12000, 'pago' => 0, 'restante' => 12000],
+                        ['competencia' => '2026-12', 'vencimento' => '2026-12-20', 'situacao' => 'fechada', 'valor' => 12000, 'pago' => 0, 'restante' => 12000, 'origem' => 'calculada'],
                     ],
                     'parcelamentos' => [],
                 ],
                 [
                     'id'      => $this->ids['nubank'], 'nome' => 'Nubank Ultravioleta', 'banco' => 'nubank', 'em_aberto' => 359120,
                     'faturas' => [
-                        ['competencia' => '2026-12', 'vencimento' => '2027-01-06', 'situacao' => 'aberta', 'valor' => 44120, 'pago' => 0, 'restante' => 44120],
-                        ['competencia' => '2027-01', 'vencimento' => '2027-02-06', 'situacao' => 'futura', 'valor' => 15000, 'pago' => 0, 'restante' => 15000],
-                        ['competencia' => '2027-02', 'vencimento' => '2027-03-06', 'situacao' => 'futura', 'valor' => 100000, 'pago' => 0, 'restante' => 100000],
-                        ['competencia' => '2027-03', 'vencimento' => '2027-04-06', 'situacao' => 'futura', 'valor' => 100000, 'pago' => 0, 'restante' => 100000],
-                        ['competencia' => '2027-04', 'vencimento' => '2027-05-06', 'situacao' => 'futura', 'valor' => 100000, 'pago' => 0, 'restante' => 100000],
+                        ['competencia' => '2026-12', 'vencimento' => '2027-01-06', 'situacao' => 'aberta', 'valor' => 44120, 'pago' => 0, 'restante' => 44120, 'origem' => 'calculada'],
+                        ['competencia' => '2027-01', 'vencimento' => '2027-02-06', 'situacao' => 'futura', 'valor' => 15000, 'pago' => 0, 'restante' => 15000, 'origem' => 'calculada'],
+                        ['competencia' => '2027-02', 'vencimento' => '2027-03-06', 'situacao' => 'futura', 'valor' => 100000, 'pago' => 0, 'restante' => 100000, 'origem' => 'calculada'],
+                        ['competencia' => '2027-03', 'vencimento' => '2027-04-06', 'situacao' => 'futura', 'valor' => 100000, 'pago' => 0, 'restante' => 100000, 'origem' => 'calculada'],
+                        ['competencia' => '2027-04', 'vencimento' => '2027-05-06', 'situacao' => 'futura', 'valor' => 100000, 'pago' => 0, 'restante' => 100000, 'origem' => 'calculada'],
                     ],
                     'parcelamentos' => [
                         ['descricao' => 'Notebook', 'valor_parcela' => 100000, 'parcelas' => 3, 'parcelas_restantes' => 3, 'restante' => 300000],

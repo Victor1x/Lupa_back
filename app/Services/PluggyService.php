@@ -114,6 +114,68 @@ final class PluggyService
     }
 
     /**
+     * As faturas fechadas de um cartão (12.4), página a página.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function faturas(string $accountId): array
+    {
+        return $this->paginado('/bills', ['accountId' => $accountId]);
+    }
+
+    /**
+     * Os empréstimos e financiamentos da conexão (12.4), página a página.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function emprestimos(string $itemId): array
+    {
+        return $this->paginado('/loans', ['itemId' => $itemId]);
+    }
+
+    /**
+     * Lê todas as páginas de uma lista da Pluggy (`results`, `totalPages`). 404 vira lista vazia.
+     *
+     * @param  array<string, string>  $filtros
+     * @return list<array<string, mixed>>
+     *
+     * @throws PluggyIndisponivelException
+     */
+    private function paginado(string $caminho, array $filtros): array
+    {
+        $itens  = [];
+        $pagina = 1;
+
+        do {
+            // 404: a conta ou o item não tem esse produto (ou não existe mais). Lista vazia, sem
+            // derrubar a sincronização inteira.
+            $resposta = $this->enviar('get', $caminho . '?' . http_build_query([...$filtros, 'page' => $pagina, 'pageSize' => 500]), aceitar404: true);
+
+            if ($resposta->notFound()) {
+                return [];
+            }
+
+            $lista = $resposta->json('results');
+
+            foreach (is_array($lista) ? $lista : [] as $item) {
+                if (is_array($item)) {
+                    /** @var array<string, mixed> $item */
+                    $itens[] = $item;
+                }
+            }
+
+            $totalDePaginas = (int) $resposta->json('totalPages', 1);
+            $pagina++;
+        } while ($pagina <= $totalDePaginas);
+
+        return $itens;
+    }
+
+    /**
      * Pede uma sincronização do item (a Pluggy aceita 20 por minuto, por IP).
      *
      * @throws PluggyIndisponivelException

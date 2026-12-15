@@ -31,6 +31,8 @@ it('com o item atualizado, importa contas e cartões', function () {
         'api.pluggy.ai/items/*'          => Http::response(itemComStatus($this->conexao, 'UPDATED')),
         'api.pluggy.ai/accounts*'        => contasFalsas([contaDaPluggy('CHECKING_ACCOUNT'), contaDaPluggy('CREDIT_CARD')]),
         'api.pluggy.ai/v2/transactions*' => transacoesFalsas([]),
+        'api.pluggy.ai/bills*'           => contasFalsas([]),
+        'api.pluggy.ai/loans*'           => contasFalsas([]),
     ]);
 
     rodar($this->conexao);
