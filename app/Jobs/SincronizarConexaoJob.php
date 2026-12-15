@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Actions\Pluggy\ImportarContasDaPluggyAction;
+use App\Actions\Pluggy\{ImportarContasDaPluggyAction, ImportarLancamentosDaPluggyAction};
 use App\Enums\StatusConexao;
 use App\Models\Conexao;
 use App\Services\{ConexaoService, PluggyService};
@@ -51,8 +51,12 @@ final class SincronizarConexaoJob implements ShouldQueue
         return now()->addHours(2);
     }
 
-    public function handle(PluggyService $pluggy, ConexaoService $conexoes, ImportarContasDaPluggyAction $importar): void
-    {
+    public function handle(
+        PluggyService $pluggy,
+        ConexaoService $conexoes,
+        ImportarContasDaPluggyAction $importar,
+        ImportarLancamentosDaPluggyAction $importarLancamentos,
+    ): void {
         $conexao = Conexao::query()->find($this->conexaoId);
 
         if ($conexao === null) {
@@ -77,6 +81,7 @@ final class SincronizarConexaoJob implements ShouldQueue
 
         if ($conexao->status === StatusConexao::Atualizada) {
             $importar->execute($conexao);
+            $importarLancamentos->execute($conexao);
 
             return;
         }
