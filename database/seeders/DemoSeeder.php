@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Enums\TipoConta;
-use App\Models\{Banco, Conta, User};
+use App\Enums\{Meio, Natureza, TipoConta};
+use App\Models\{Banco, Cartao, Conta, Lancamento, User};
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -22,6 +22,36 @@ final class DemoSeeder extends Seeder
         ['banco' => 'mercadopago', 'tipo' => TipoConta::Poupanca, 'saldo' => 310000],
     ];
 
+    /** @var list<array{banco: string, nome: string, limite: int, dia_fechamento: int, dia_vencimento: int}> */
+    public const array CARTOES = [
+        ['banco' => 'nubank',      'nome' => 'Nubank Ultravioleta', 'limite' => 900000,  'dia_fechamento' => 28, 'dia_vencimento' => 6],
+        ['banco' => 'c6',          'nome' => 'C6 Carbon',           'limite' => 1200000, 'dia_fechamento' => 15, 'dia_vencimento' => 20],
+        ['banco' => 'mercadopago', 'nome' => 'Mercado Pago',        'limite' => 500000,  'dia_fechamento' => 3,  'dia_vencimento' => 10],
+    ];
+
+    /**
+     * Datas fixas para a verificação dar sempre o mesmo resultado.
+     * `cartao` é o banco do cartão usado (só quando meio = cartao).
+     *
+     * @var list<array{data: string, banco: string, cartao: ?string, meio: Meio, natureza: Natureza, descricao: string, valor: int}>
+     */
+    public const array LANCAMENTOS = [
+        ['data' => '2026-12-05', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Supermercado',     'valor' => 45230],
+        ['data' => '2026-12-10', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Uber',             'valor' => 3890],
+        ['data' => '2026-12-12', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Estorno loja',     'valor' => -5000],
+        ['data' => '2026-12-28', 'banco' => 'nubank',      'cartao' => 'nubank', 'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Presente',         'valor' => 15000],
+        ['data' => '2026-11-20', 'banco' => 'c6',          'cartao' => 'c6',     'meio' => Meio::Cartao, 'natureza' => Natureza::Gasto,                  'descricao' => 'Jantar',           'valor' => 12000],
+        ['data' => '2026-12-08', 'banco' => 'c6',          'cartao' => null,     'meio' => Meio::Debito, 'natureza' => Natureza::Gasto,                  'descricao' => 'Farmácia',         'valor' => 8750],
+        ['data' => '2026-12-03', 'banco' => 'mercadopago', 'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Gasto,                  'descricao' => 'Feira',            'valor' => 6400],
+        ['data' => '2026-12-05', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Receita,                'descricao' => 'Salário',          'valor' => 905000],
+        ['data' => '2026-12-15', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::TransferenciaTerceiros, 'descricao' => 'Aluguel',          'valor' => 180000],
+        ['data' => '2026-12-20', 'banco' => 'c6',          'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::TransferenciaTerceiros, 'descricao' => 'Pix para mãe',     'valor' => 20000],
+        ['data' => '2026-12-06', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::EntreContas,            'descricao' => 'Nubank → C6',      'valor' => 50000],
+        ['data' => '2026-12-07', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Aplicacao,              'descricao' => 'Caixinha',         'valor' => 100000],
+        ['data' => '2026-12-06', 'banco' => 'nubank',      'cartao' => null,     'meio' => Meio::Debito, 'natureza' => Natureza::PagamentoFatura,        'descricao' => 'Fatura Nubank',    'valor' => 60000],
+        ['data' => '2026-12-18', 'banco' => 'mercadopago', 'cartao' => null,     'meio' => Meio::Pix,    'natureza' => Natureza::Resgate,                'descricao' => 'Resgate caixinha', 'valor' => 30000],
+    ];
+
     public function run(): void
     {
         $this->call(BancoSeeder::class);
@@ -30,7 +60,7 @@ final class DemoSeeder extends Seeder
         $admin    = User::query()->where('username', $username)->first();
 
         if ($admin === null) {
-            $this->command?->warn('Admin não encontrado: rode o AdminSeeder antes. Nenhuma conta criada.');
+            $this->command?->warn('Admin não encontrado: rode o AdminSeeder antes. Nenhum dado criado.');
 
             return;
         }
@@ -41,6 +71,33 @@ final class DemoSeeder extends Seeder
             Conta::query()->updateOrCreate(
                 ['user_id' => $admin->id, 'banco_id' => $bancos[$conta['banco']], 'tipo' => $conta['tipo']],
                 ['saldo' => $conta['saldo']],
+            );
+        }
+
+        $cartoes = [];
+
+        foreach (self::CARTOES as $cartao) {
+            $cartoes[$cartao['banco']] = Cartao::query()->updateOrCreate(
+                ['user_id' => $admin->id, 'banco_id' => $bancos[$cartao['banco']], 'nome' => $cartao['nome']],
+                [
+                    'limite'         => $cartao['limite'],
+                    'dia_fechamento' => $cartao['dia_fechamento'],
+                    'dia_vencimento' => $cartao['dia_vencimento'],
+                ],
+            );
+        }
+
+        foreach (self::LANCAMENTOS as $lancamento) {
+            Lancamento::query()->updateOrCreate(
+                ['user_id' => $admin->id, 'descricao' => $lancamento['descricao']],
+                [
+                    'data'      => $lancamento['data'],
+                    'banco_id'  => $bancos[$lancamento['banco']],
+                    'cartao_id' => $lancamento['cartao'] === null ? null : $cartoes[$lancamento['cartao']]->id,
+                    'meio'      => $lancamento['meio'],
+                    'natureza'  => $lancamento['natureza'],
+                    'valor'     => $lancamento['valor'],
+                ],
             );
         }
     }

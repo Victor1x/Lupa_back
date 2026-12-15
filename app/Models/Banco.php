@@ -15,8 +15,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $cor
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Cartao> $cartoes
+ * @property-read int|null $cartoes_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Conta> $contas
  * @property-read int|null $contas_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lancamento> $lancamentos
+ * @property-read int|null $lancamentos_count
  * @method static \Database\Factories\BancoFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Banco newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Banco newQuery()
@@ -39,5 +43,17 @@ class Banco extends Model
     public function contas(): HasMany
     {
         return $this->hasMany(Conta::class);
+    }
+
+    /** @return HasMany<Cartao, $this> */
+    public function cartoes(): HasMany
+    {
+        return $this->hasMany(Cartao::class);
+    }
+
+    /** @return HasMany<Lancamento, $this> */
+    public function lancamentos(): HasMany
+    {
+        return $this->hasMany(Lancamento::class);
     }
 }

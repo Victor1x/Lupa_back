@@ -69,6 +69,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Fuso horário de negócio
+    |--------------------------------------------------------------------------
+    |
+    | As datas continuam salvas em UTC. Este fuso só decide o "mês atual"
+    | do painel (às 22h de 31/12 em São Paulo ainda é dezembro).
+    |
+    */
+
+    'timezone_negocio' => 'America/Sao_Paulo',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

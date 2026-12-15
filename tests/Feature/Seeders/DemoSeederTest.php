@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Conta, User};
+use App\Models\{Cartao, Conta, Lancamento, User};
 use Database\Seeders\{AdminSeeder, DemoSeeder};
 
 beforeEach(function () {
@@ -17,12 +17,26 @@ it('cria as contas de demonstração do admin', function () {
         ->and((int) $admin->contas()->sum('saldo'))->toBe(2094557);
 });
 
+it('cria os cartões e os lançamentos de demonstração do admin', function () {
+    $this->seed(AdminSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $admin = User::query()->where('username', 'chefe')->firstOrFail();
+
+    expect($admin->cartoes()->count())->toBe(count(DemoSeeder::CARTOES))
+        ->and($admin->lancamentos()->count())->toBe(count(DemoSeeder::LANCAMENTOS))
+        ->and($admin->lancamentos()->where('descricao', 'Presente')->value('competencia'))->toBe('2027-01')
+        ->and($admin->lancamentos()->where('descricao', 'Jantar')->value('competencia'))->toBe('2026-12');
+});
+
 it('não duplica ao rodar duas vezes', function () {
     $this->seed(AdminSeeder::class);
     $this->seed(DemoSeeder::class);
     $this->seed(DemoSeeder::class);
 
-    expect(Conta::query()->count())->toBe(count(DemoSeeder::CONTAS));
+    expect(Conta::query()->count())->toBe(count(DemoSeeder::CONTAS))
+        ->and(Cartao::query()->count())->toBe(count(DemoSeeder::CARTOES))
+        ->and(Lancamento::query()->count())->toBe(count(DemoSeeder::LANCAMENTOS));
 });
 
 it('não cria contas quando o admin não existe', function () {
