@@ -20,6 +20,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property \Illuminate\Support\Carbon|null $email_verified_at
  * @property string $password
  * @property Papel $papel
+ * @property \Illuminate\Support\Carbon|null $desativado_em
  * @property string|null $remember_token
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -40,6 +41,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User query()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereDesativadoEm($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereEmail($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereEmailVerifiedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereId($value)
@@ -51,7 +53,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|User whereUsername($value)
  * @mixin \Eloquent
  */
-#[Fillable(['name', 'username', 'password', 'papel'])]
+#[Fillable(['name', 'username', 'password', 'papel', 'desativado_em'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -72,12 +74,19 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
             'papel'             => Papel::class,
+            'desativado_em'     => 'datetime',
         ];
     }
 
     public function ehAdmin(): bool
     {
         return $this->papel === Papel::Admin;
+    }
+
+    /** Desativado pelo admin: não entra, mas os dados ficam. */
+    public function estaAtivo(): bool
+    {
+        return $this->desativado_em === null;
     }
 
     /** @return HasMany<Conta, $this> */

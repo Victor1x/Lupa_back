@@ -58,3 +58,13 @@ it('limita a 5 tentativas por minuto', function () {
     $this->postJson('/v1/auth/login', ['username' => 'victor', 'password' => 'errada'])
         ->assertTooManyRequests();
 });
+
+it('recusa usuário desativado com o mesmo 401 da senha errada', function () {
+    $this->usuario->update(['desativado_em' => now()]);
+
+    $desativado = $this->postJson('/v1/auth/login', ['username' => 'victor', 'password' => senhaValida()]);
+    $errada     = $this->postJson('/v1/auth/login', ['username' => 'victor', 'password' => 'errada']);
+
+    $desativado->assertUnauthorized()->assertJsonPath('code', 'CREDENCIAIS_INVALIDAS');
+    expect($desativado->json())->toBe($errada->json());
+});

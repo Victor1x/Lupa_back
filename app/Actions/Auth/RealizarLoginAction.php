@@ -13,7 +13,7 @@ final class RealizarLoginAction
     {
         $usuario = User::query()->where('username', $data->username)->first();
 
-        if (!$usuario || !Hash::check($data->password, $usuario->password)) {
+        if (!$usuario || !Hash::check($data->password, $usuario->password) || !$usuario->estaAtivo()) {
             throw new CredenciaisInvalidasException();
         }
 

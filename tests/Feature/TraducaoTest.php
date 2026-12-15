@@ -42,7 +42,7 @@ it('mantém a mensagem própria do cadastro', function () {
 });
 
 it('responde 401 em português', function () {
-    $this->getJson('/v1/user')
+    $this->getJson('/v1/perfil')
         ->assertUnauthorized()
         ->assertExactJson(['message' => 'Não autenticado.']);
 });

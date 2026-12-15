@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conta, Divida, Lancamento, Painel, Parcelamento, User};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conta, Divida, Lancamento, Painel, Parcelamento, Perfil, Usuario};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -14,11 +14,24 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::post('cadastro', Auth\CadastroController::class)
             ->middleware(['auth:sanctum', 'throttle:api'])
             ->name('cadastro');
+        //======================================================================
+        Route::post('logout', Auth\LogoutController::class)
+            ->middleware(['auth:sanctum', 'throttle:api'])
+            ->name('logout');
     });
     //======================================================================
 
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
-        Route::get('user', User\ShowController::class)->name('user.show');
+        Route::prefix('perfil')->name('perfil.')->group(function () {
+            Route::get('', Perfil\ShowController::class)->name('show');
+            Route::patch('senha', Perfil\SenhaController::class)->middleware('throttle:senha')->name('senha');
+        });
+        //======================================================================
+        Route::prefix('usuarios')->name('usuarios.')->group(function () {
+            Route::get('', Usuario\IndexController::class)->name('index');
+            Route::get('{usuario}', Usuario\ShowController::class)->whereNumber('usuario')->name('show');
+            Route::patch('{usuario}', Usuario\UpdateController::class)->whereNumber('usuario')->name('update');
+        });
         //======================================================================
         Route::get('bancos', Banco\IndexController::class)->name('bancos.index');
         //======================================================================

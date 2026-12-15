@@ -48,7 +48,7 @@ return [
     |
     */
 
-    'expiration' => (int) env('SANCTUM_EXPIRATION', 20),
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 300),
 
     /*
     |--------------------------------------------------------------------------

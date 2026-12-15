@@ -5,7 +5,7 @@ use Database\Seeders\{AdminSeeder, DemoSeeder};
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-/** Fixa "hoje" (horário de São Paulo) antes de criar o token, que vale 20 minutos. */
+/** Fixa "hoje" (horário de São Paulo) antes de criar o token, que vale 5 horas. */
 function hojeEm(string $dataHora): void
 {
     Carbon::setTestNow(Carbon::parse($dataHora, 'America/Sao_Paulo'));
