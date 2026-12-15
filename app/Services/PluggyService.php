@@ -83,6 +83,37 @@ final class PluggyService
     }
 
     /**
+     * As transações de uma conta (ou cartão) a partir de `dataInicial`, seguindo o cursor
+     * (`next`) até o fim; 500 por página.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function transacoes(string $accountId, string $dataInicial): array
+    {
+        $transacoes = [];
+        $consulta   = '?' . http_build_query(['accountId' => $accountId, 'dateFrom' => $dataInicial]);
+
+        do {
+            $resposta = $this->enviar('get', '/v2/transactions' . $consulta);
+            $lista    = $resposta->json('results');
+
+            foreach (is_array($lista) ? $lista : [] as $transacao) {
+                if (is_array($transacao)) {
+                    /** @var array<string, mixed> $transacao */
+                    $transacoes[] = $transacao;
+                }
+            }
+
+            $proxima  = $resposta->json('next');
+            $consulta = is_string($proxima) && $proxima !== '' ? $proxima : null;
+        } while ($consulta !== null);
+
+        return $transacoes;
+    }
+
+    /**
      * Pede uma sincronização do item (a Pluggy aceita 20 por minuto, por IP).
      *
      * @throws PluggyIndisponivelException
