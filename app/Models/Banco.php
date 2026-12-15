@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read int|null $cartoes_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Conta> $contas
  * @property-read int|null $contas_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Divida> $dividas
+ * @property-read int|null $dividas_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lancamento> $lancamentos
  * @property-read int|null $lancamentos_count
  * @method static \Database\Factories\BancoFactory factory($count = null, $state = [])
@@ -55,5 +57,11 @@ class Banco extends Model
     public function lancamentos(): HasMany
     {
         return $this->hasMany(Lancamento::class);
+    }
+
+    /** @return HasMany<Divida, $this> */
+    public function dividas(): HasMany
+    {
+        return $this->hasMany(Divida::class);
     }
 }
