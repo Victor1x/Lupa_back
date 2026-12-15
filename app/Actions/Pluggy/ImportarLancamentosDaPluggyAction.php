@@ -4,7 +4,7 @@ namespace App\Actions\Pluggy;
 
 use App\Enums\Natureza;
 use App\Exceptions\Domain\PluggyIndisponivelException;
-use App\Models\{Cartao, Categoria, Conexao, Conta, Lancamento};
+use App\Models\{Cartao, Categoria, Conexao, Conta, Fatura, Lancamento};
 use App\Services\{ClassificarTransacaoService, FaturaService, PluggyService};
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\{Builder, Model};
@@ -233,7 +233,8 @@ final class ImportarLancamentosDaPluggyAction
 
     /**
      * Pagamento de fatura pela conta corrente: a fatura do cartão desta conexão cujo vencimento
-     * é o mais próximo da data. Sem cartão na conexão (cartão de outro banco): sem fatura ligada.
+     * é o mais próximo da data. O vencimento é o real quando o banco informou a fatura (12.4);
+     * senão, o calculado. Sem cartão na conexão (cartão de outro banco): sem fatura ligada.
      *
      * @return array{fatura_cartao_id?: int, fatura_competencia?: string}
      */
@@ -241,10 +242,15 @@ final class ImportarLancamentosDaPluggyAction
     {
         $melhor = null;
 
-        foreach (Cartao::query()->where('conexao_id', $conexao->id)->get() as $cartao) {
+        foreach (Cartao::query()->where('conexao_id', $conexao->id)->with('faturas')->get() as $cartao) {
+            $reais = $cartao->faturas->mapWithKeys(fn (Fatura $fatura): array => [
+                $fatura->competencia => CarbonImmutable::parse($fatura->vencimento->toDateString(), (string) config('app.timezone_negocio')),
+            ]);
+
             foreach ([-2, -1, 0, 1] as $deslocamento) {
                 $competencia = $data->startOfMonth()->addMonthsNoOverflow($deslocamento)->format('Y-m');
-                $distancia   = abs($this->faturas->vencimento($cartao, $competencia)->startOfDay()->diffInDays($data->startOfDay()));
+                $vencimento  = $reais->get($competencia) ?? $this->faturas->vencimento($cartao, $competencia);
+                $distancia   = abs($vencimento->startOfDay()->diffInDays($data->startOfDay()));
 
                 if ($melhor === null || $distancia < $melhor['distancia']) {
                     $melhor = ['cartao' => $cartao->id, 'competencia' => $competencia, 'distancia' => $distancia];
