@@ -5,7 +5,6 @@ use App\DTOs\Painel\{FiltroBancoData, SaldosData};
 use App\Enums\TipoConta;
 use App\Exceptions\Domain\ContasNaoEncontradasException;
 use App\Models\{Banco, Conta, User};
-use Illuminate\Database\UniqueConstraintViolationException;
 
 beforeEach(function () {
     $this->usuario = User::factory()->create();
@@ -155,8 +154,10 @@ it('lança exceção quando não há contas', function () {
     calcularSaldos($this->usuario);
 })->throws(ContasNaoEncontradasException::class);
 
-it('não permite duas contas do mesmo tipo no mesmo banco para o mesmo usuário', function () {
+it('não soma a conta apagada que foi recriada (uma de cada tipo por banco, entre as não apagadas)', function () {
     $banco = Banco::factory()->create();
-    criarConta($this->usuario, $banco, TipoConta::Corrente, 1000);
+    criarConta($this->usuario, $banco, TipoConta::Corrente, 1000)->delete();
     criarConta($this->usuario, $banco, TipoConta::Corrente, 2000);
-})->throws(UniqueConstraintViolationException::class);
+
+    expect(calcularSaldos($this->usuario)->total)->toBe(2000);
+});
