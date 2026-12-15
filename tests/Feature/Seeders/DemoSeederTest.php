@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Cartao, CartaoFinal, Categoria, Conta, Lancamento, User};
+use App\Models\{Cartao, CartaoFinal, Categoria, Conta, Divida, Lancamento, User};
 use Database\Seeders\{AdminSeeder, DemoSeeder};
 
 beforeEach(function () {
@@ -26,6 +26,17 @@ it('cria a compra parcelada com uma linha por parcela', function () {
         ->and($parcelas->pluck('competencia')->all())->toBe(['2027-02', '2027-03', '2027-04'])
         ->and($parcelas->pluck('valor')->all())->toBe([100000, 100000, 100000])
         ->and($parcelas->pluck('parcelas')->unique()->all())->toBe([3]);
+});
+
+it('cria as dívidas de demonstração, uma quitada', function () {
+    $this->seed(AdminSeeder::class);
+    $this->seed(DemoSeeder::class);
+
+    $admin = User::query()->where('username', 'chefe')->firstOrFail();
+
+    expect($admin->dividas()->count())->toBe(2)
+        ->and($admin->dividas()->where('restante', '>', 0)->pluck('descricao')->all())->toBe(['Empréstimo pessoal'])
+        ->and($admin->dividas()->where('descricao', 'Empréstimo pessoal')->firstOrFail()->banco->slug)->toBe('c6');
 });
 
 it('liga o pagamento de fatura de demonstração à fatura que ele paga', function () {
@@ -96,7 +107,8 @@ it('não duplica ao rodar duas vezes', function () {
     expect(Conta::query()->count())->toBe(count(DemoSeeder::CONTAS))
         ->and(Cartao::query()->count())->toBe(count(DemoSeeder::CARTOES))
         ->and(Lancamento::query()->count())->toBe(lancamentosDoDemo())
-        ->and(CartaoFinal::query()->count())->toBe(count(DemoSeeder::FINAIS));
+        ->and(CartaoFinal::query()->count())->toBe(count(DemoSeeder::FINAIS))
+        ->and(Divida::query()->count())->toBe(count(DemoSeeder::DIVIDAS));
 });
 
 it('não cria contas quando o admin não existe', function () {

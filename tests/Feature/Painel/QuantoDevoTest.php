@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Cartao, Lancamento, User};
+use App\Models\{Banco, Cartao, Divida, Lancamento, User};
 use Database\Seeders\{AdminSeeder, DemoSeeder};
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +33,9 @@ it('devolve as faturas não pagas e as parcelas de hoje', function () {
         ->assertExactJson(['data' => [
             'hoje'                  => '2026-12-15',
             'banco'                 => null,
-            'total'                 => 371120,
+            'total'                 => 1071120,
+            'total_faturas'         => 371120,
+            'total_dividas'         => 700000,
             'pagamentos_sem_fatura' => 0,
             'aviso'                 => null,
             'cartoes'               => [
@@ -58,6 +60,14 @@ it('devolve as faturas não pagas e as parcelas de hoje', function () {
                     ],
                 ],
             ],
+            'dividas' => [
+                [
+                    'id'             => Divida::query()->where('descricao', 'Empréstimo pessoal')->value('id'),
+                    'descricao'      => 'Empréstimo pessoal', 'banco' => 'c6',
+                    'total'          => 1200000, 'restante' => 700000, 'parcela' => 50000, 'parcelas_restantes' => 14,
+                    'dia_vencimento' => 10, 'proximo_vencimento' => '2027-01-10', 'percentual_pago' => 41.7,
+                ],
+            ],
         ]]);
 });
 
@@ -67,8 +77,32 @@ it('filtra pelo banco', function () {
         ->assertOk()
         ->assertJsonPath('data.banco', 'nubank')
         ->assertJsonPath('data.total', 359120)
+        ->assertJsonPath('data.total_dividas', 0)
+        ->assertJsonPath('data.dividas', [])
         ->assertJsonCount(1, 'data.cartoes')
         ->assertJsonPath('data.cartoes.0.nome', 'Nubank Ultravioleta');
+});
+
+it('soma a fatura e a dívida do banco filtrado', function () {
+    $this->withToken(tokenDeUsuario($this->admin))
+        ->getJson('/v1/painel/quanto-devo?banco=c6')
+        ->assertOk()
+        ->assertJsonPath('data.total_faturas', 12000)
+        ->assertJsonPath('data.total_dividas', 700000)
+        ->assertJsonPath('data.total', 712000);
+});
+
+it('responde 200 com cartões vazios quando só há dívida', function () {
+    $usuario = User::factory()->create();
+    Divida::factory()->for($usuario)->doBanco(Banco::factory()->create(['slug' => 'inter']))->create(['restante' => 300000, 'total' => 400000]);
+
+    $this->withToken(tokenDeUsuario($usuario))
+        ->getJson('/v1/painel/quanto-devo')
+        ->assertOk()
+        ->assertJsonPath('data.cartoes', [])
+        ->assertJsonPath('data.total_faturas', 0)
+        ->assertJsonPath('data.total', 300000)
+        ->assertJsonPath('data.dividas.0.banco', 'inter');
 });
 
 it('responde 404 quando não há nada a pagar', function (?string $banco, bool $outroUsuario) {
@@ -90,7 +124,7 @@ it('mostra a fatura vencida sem pagamento como atrasada', function () {
         ->getJson('/v1/painel/quanto-devo?banco=c6')
         ->assertOk()
         ->assertJsonPath('data.cartoes.0.faturas.0.situacao', 'atrasada')
-        ->assertJsonPath('data.total', 12000);
+        ->assertJsonPath('data.total_faturas', 12000);
 });
 
 it('desconta o pagamento parcial e tira a fatura paga', function (int $pago, ?int $restante) {
@@ -149,11 +183,13 @@ it('não mistura os dados de outro usuário', function () {
     $cartao = Cartao::factory()->fechaNoDia(28)->for($outro)->create();
     Lancamento::factory()->noCartao($cartao)->create(['valor' => 999999, 'data' => '2026-12-10']);
     Lancamento::factory()->pagamentoFatura()->for($outro)->create(['data' => '2026-12-10']);
+    Divida::factory()->for($outro)->create();
 
     $this->withToken(tokenDeUsuario($this->admin))
         ->getJson('/v1/painel/quanto-devo')
         ->assertOk()
-        ->assertJsonPath('data.total', 371120)
+        ->assertJsonPath('data.total', 1071120)
+        ->assertJsonCount(1, 'data.dividas')
         ->assertJsonPath('data.pagamentos_sem_fatura', 0)
         ->assertJsonCount(2, 'data.cartoes');
 });
@@ -167,7 +203,7 @@ it('valida o banco', function (string $banco, int $status) {
     'formato inválido'     => ['Nu!', 422],
 ]);
 
-it('faz 5 consultas com 1 ou 50 lançamentos', function () {
+it('faz 6 consultas com 1 ou 50 lançamentos e dívidas', function () {
     $token  = tokenDeUsuario($this->admin);
     $contar = function () use ($token): int {
         DB::flushQueryLog();
@@ -175,13 +211,14 @@ it('faz 5 consultas com 1 ou 50 lançamentos', function () {
         $this->withToken($token)->getJson('/v1/painel/quanto-devo')->assertOk();
 
         return collect(DB::getQueryLog())
-            ->filter(fn (array $q): bool => (bool) preg_match('/from "(lancamentos|cartoes)"/', $q['query']))
+            ->filter(fn (array $q): bool => (bool) preg_match('/from "(lancamentos|cartoes|dividas)"/', $q['query']))
             ->count();
     };
 
     $antes  = $contar();
     $nubank = Cartao::query()->findOrFail($this->ids['nubank']);
     Lancamento::factory()->count(50)->noCartao($nubank)->create(['data' => '2026-12-10']);
+    Divida::factory()->count(50)->for($this->admin)->doBanco(Banco::query()->where('slug', 'c6')->firstOrFail())->create();
 
-    expect($antes)->toBe(5)->and($contar())->toBe(5);
+    expect($antes)->toBe(6)->and($contar())->toBe(6);
 });
