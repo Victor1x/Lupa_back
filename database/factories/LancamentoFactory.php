@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\{Meio, Natureza};
-use App\Models\{Banco, Cartao, Categoria, Lancamento, User};
+use App\Models\{Banco, Cartao, CartaoFinal, Categoria, Lancamento, User};
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,16 +21,17 @@ class LancamentoFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id'      => User::factory(),
-            'banco_id'     => Banco::factory(),
-            'cartao_id'    => null,
-            'categoria_id' => null,
-            'natureza'     => Natureza::Gasto,
-            'meio'         => Meio::Pix,
-            'descricao'    => fake()->words(2, true),
-            'valor'        => fake()->numberBetween(100, 100_000),
-            'data'         => '2026-12-10',
-            'hora'         => null,
+            'user_id'         => User::factory(),
+            'banco_id'        => Banco::factory(),
+            'cartao_id'       => null,
+            'cartao_final_id' => null,
+            'categoria_id'    => null,
+            'natureza'        => Natureza::Gasto,
+            'meio'            => Meio::Pix,
+            'descricao'       => fake()->words(2, true),
+            'valor'           => fake()->numberBetween(100, 100_000),
+            'data'            => '2026-12-10',
+            'hora'            => null,
         ];
     }
 
@@ -48,6 +49,12 @@ class LancamentoFactory extends Factory
             'banco_id'  => $cartao->banco_id,
             'user_id'   => $cartao->user_id,
         ]);
+    }
+
+    /** Compra no cartão feita com um número (físico ou virtual) desse cartão. */
+    public function comFinal(CartaoFinal $final): static
+    {
+        return $this->noCartao($final->cartao)->state(['cartao_final_id' => $final->id]);
     }
 
     /** Gasto numa categoria; `null` deixa sem categoria. */

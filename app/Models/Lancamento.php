@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\{Meio, Natureza};
+use App\Exceptions\Domain\FinalDeOutroCartaoException;
 use App\Services\CompetenciaService;
 use Database\Factories\LancamentoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property int $banco_id
  * @property int|null $cartao_id
+ * @property int|null $cartao_final_id
  * @property int|null $categoria_id
  * @property Natureza $natureza
  * @property Meio $meio
@@ -30,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Banco $banco
  * @property-read \App\Models\Cartao|null $cartao
+ * @property-read \App\Models\CartaoFinal|null $cartaoFinal
  * @property-read \App\Models\Categoria|null $categoria
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Lancamento doBanco(?int $bancoId)
@@ -39,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento newQuery()
  * @method static Builder<static>|Lancamento query()
  * @method static Builder<static>|Lancamento whereBancoId($value)
+ * @method static Builder<static>|Lancamento whereCartaoFinalId($value)
  * @method static Builder<static>|Lancamento whereCartaoId($value)
  * @method static Builder<static>|Lancamento whereCategoriaId($value)
  * @method static Builder<static>|Lancamento whereCompetencia($value)
@@ -54,7 +58,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento whereValor($value)
  * @mixin \Eloquent
  */
-#[Fillable(['user_id', 'banco_id', 'cartao_id', 'categoria_id', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
+#[Fillable(['user_id', 'banco_id', 'cartao_id', 'cartao_final_id', 'categoria_id', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
 class Lancamento extends Model
 {
     /** @use HasFactory<LancamentoFactory> */
@@ -63,6 +67,8 @@ class Lancamento extends Model
     protected static function booted(): void
     {
         static::saving(function (Lancamento $lancamento): void {
+            $lancamento->conferirNumeroDoCartao();
+
             if ($lancamento->isDirty('cartao_id')) {
                 $lancamento->unsetRelation('cartao');
             }
@@ -101,10 +107,41 @@ class Lancamento extends Model
         return $this->belongsTo(Cartao::class);
     }
 
+    /** @return BelongsTo<CartaoFinal, $this> */
+    public function cartaoFinal(): BelongsTo
+    {
+        return $this->belongsTo(CartaoFinal::class);
+    }
+
     /** @return BelongsTo<Categoria, $this> */
     public function categoria(): BelongsTo
     {
         return $this->belongsTo(Categoria::class);
+    }
+
+    /**
+     * O número do cartão tem que ser do cartão da compra.
+     * Só o número → o cartão vem dele; cartão e número que não combinam → erro.
+     *
+     * @throws FinalDeOutroCartaoException
+     */
+    private function conferirNumeroDoCartao(): void
+    {
+        if ($this->cartao_final_id === null || !$this->isDirty(['cartao_id', 'cartao_final_id'])) {
+            return;
+        }
+
+        $cartaoDoNumero = CartaoFinal::query()->whereKey($this->cartao_final_id)->value('cartao_id');
+
+        if ($this->cartao_id === null) {
+            $this->cartao_id = $cartaoDoNumero;
+
+            return;
+        }
+
+        if ($this->cartao_id !== $cartaoDoNumero) {
+            throw new FinalDeOutroCartaoException();
+        }
     }
 
     /**
