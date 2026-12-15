@@ -50,3 +50,45 @@ function senhaValida(): string
 {
     return 'Senha-Forte-De-Teste-2026!Abcdef';
 }
+
+/**
+ * Pluggy falsa para os testes: credenciais de mentira no config e `Http::fake()` com a API key.
+ * Nenhum teste fala com a Pluggy de verdade.
+ *
+ * @param  array<string, mixed>  $respostas  rotas extras (`api.pluggy.ai/...` => resposta)
+ */
+function pluggyFalsa(array $respostas = []): void
+{
+    config([
+        'services.pluggy.url'            => 'https://api.pluggy.ai',
+        'services.pluggy.client_id'      => 'client-id-de-teste',
+        'services.pluggy.client_secret'  => 'client-secret-de-teste',
+        'services.pluggy.webhook_secret' => 'segredo-do-webhook-de-teste',
+    ]);
+
+    Illuminate\Support\Facades\Http::preventStrayRequests();
+    Illuminate\Support\Facades\Http::fake([
+        'api.pluggy.ai/auth' => Illuminate\Support\Facades\Http::response(['apiKey' => 'api-key-de-teste']),
+        ...$respostas,
+    ]);
+}
+
+/**
+ * Um item da Pluggy como a API devolve (só os campos que o Lupa usa).
+ *
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function itemDaPluggy(string $id, int $userId, array $extra = []): array
+{
+    return array_replace_recursive([
+        'id'              => $id,
+        'connector'       => ['id' => 2, 'name' => 'Pluggy Bank'],
+        'status'          => 'UPDATED',
+        'executionStatus' => 'SUCCESS',
+        'error'           => null,
+        'clientUserId'    => (string) $userId,
+        'lastUpdatedAt'   => '2026-12-15T12:00:00.000Z',
+        'nextAutoSyncAt'  => '2026-12-16T12:00:00.000Z',
+    ], $extra);
+}
