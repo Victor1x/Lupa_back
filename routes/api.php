@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Divida, Lancamento, Painel, Parcelamento, User};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conta, Divida, Lancamento, Painel, Parcelamento, User};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -48,6 +48,13 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::delete('{parcelamento}', Parcelamento\DestroyController::class)->whereUuid('parcelamento')->name('destroy');
         });
         //======================================================================
+        Route::prefix('contas')->name('contas.')->group(function () {
+            Route::get('', Conta\IndexController::class)->name('index');
+            Route::post('', Conta\StoreController::class)->name('store');
+            Route::get('{conta}', Conta\ShowController::class)->whereNumber('conta')->name('show');
+            Route::patch('{conta}', Conta\UpdateController::class)->whereNumber('conta')->name('update');
+            Route::delete('{conta}', Conta\DestroyController::class)->whereNumber('conta')->name('destroy');
+        });
         Route::prefix('dividas')->name('dividas.')->group(function () {
             Route::get('', Divida\IndexController::class)->name('index');
             Route::post('', Divida\StoreController::class)->name('store');

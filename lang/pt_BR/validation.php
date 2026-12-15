@@ -218,6 +218,8 @@ return [
         'finais.*.apelido'        => 'apelido',
         'virtual'                 => 'virtual',
         'apelido'                 => 'apelido',
+        'tipo'                    => 'tipo',
+        'saldo'                   => 'saldo',
         'categoria'               => 'categoria',
         'parcelas'                => 'parcelas',
         'fatura_paga'             => 'fatura paga',

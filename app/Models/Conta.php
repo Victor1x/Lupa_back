@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\{Builder, Model};
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $saldo
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Banco $banco
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Conta doBanco(?int $bancoId)
@@ -24,14 +26,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static \Database\Factories\ContaFactory factory($count = null, $state = [])
  * @method static Builder<static>|Conta newModelQuery()
  * @method static Builder<static>|Conta newQuery()
+ * @method static Builder<static>|Conta onlyTrashed()
  * @method static Builder<static>|Conta query()
  * @method static Builder<static>|Conta whereBancoId($value)
  * @method static Builder<static>|Conta whereCreatedAt($value)
+ * @method static Builder<static>|Conta whereDeletedAt($value)
  * @method static Builder<static>|Conta whereId($value)
  * @method static Builder<static>|Conta whereSaldo($value)
  * @method static Builder<static>|Conta whereTipo($value)
  * @method static Builder<static>|Conta whereUpdatedAt($value)
  * @method static Builder<static>|Conta whereUserId($value)
+ * @method static Builder<static>|Conta withTrashed(bool $withTrashed = true)
+ * @method static Builder<static>|Conta withoutTrashed()
  * @mixin \Eloquent
  */
 #[Fillable(['user_id', 'banco_id', 'tipo', 'saldo'])]
@@ -39,6 +45,7 @@ class Conta extends Model
 {
     /** @use HasFactory<ContaFactory> */
     use HasFactory;
+    use SoftDeletes;
 
     /** @return array<string, string> */
     protected function casts(): array
