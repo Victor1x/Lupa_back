@@ -1,12 +1,7 @@
 <?php
 
-use App\Models\{Banco, User};
+use App\Models\Banco;
 use Illuminate\Support\Facades\DB;
-
-function tokenDeUsuario(?User $user = null): string
-{
-    return ($user ?? User::factory()->create())->createToken('teste')->plainTextToken;
-}
 
 it('bloqueia sem autenticação', function () {
     $this->getJson('/v1/bancos')->assertUnauthorized();
@@ -43,11 +38,11 @@ it('não expõe as datas de criação e atualização', function () {
         ->assertJsonMissingPath('data.0.updated_at');
 });
 
-it('responde lista vazia quando não há bancos', function () {
+it('responde 404 quando não há bancos', function () {
     $this->withToken(tokenDeUsuario())
         ->getJson('/v1/bancos')
-        ->assertOk()
-        ->assertExactJson(['data' => []]);
+        ->assertNotFound()
+        ->assertExactJson(['message' => 'Nenhum banco cadastrado.', 'code' => 'BANCOS_NAO_ENCONTRADOS']);
 });
 
 it('devolve a mesma lista para usuários diferentes', function () {

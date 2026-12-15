@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -39,6 +40,11 @@ pest()->extend(TestCase::class)
 | global functions to help you to reduce the number of lines of code in your test files.
 |
 */
+
+function tokenDeUsuario(?User $user = null): string
+{
+    return ($user ?? User::factory()->create())->createToken('teste')->plainTextToken;
+}
 
 function senhaValida(): string
 {
