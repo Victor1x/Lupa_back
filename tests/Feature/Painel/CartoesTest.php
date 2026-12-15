@@ -6,6 +6,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-15 12:00:00', 'America/Sao_Paulo'));
     config(['auth.admin' => ['name' => 'Admin', 'username' => 'chefe', 'password' => senhaValida()]]);
     $this->seed(AdminSeeder::class);
     $this->seed(DemoSeeder::class);
@@ -32,7 +33,7 @@ it('devolve os cartões com compra no mês', function () {
                 [
                     'id'        => $this->ids['c6'], 'nome' => 'C6 Carbon', 'banco' => 'c6',
                     'limite'    => 1200000, 'dia_fechamento' => 15, 'dia_vencimento' => 20,
-                    'fatura'    => 12000, 'disponivel' => 1188000, 'uso_limite' => 1.0,
+                    'fatura'    => 12000, 'em_aberto' => 12000, 'disponivel' => 1188000, 'uso_limite' => 1.0,
                     'sem_final' => 0, 'sem_final_quantidade' => 0, 'aviso' => null,
                     'finais'    => [
                         ['final' => '7310', 'virtual' => false, 'apelido' => null, 'valor' => 12000],
@@ -41,7 +42,7 @@ it('devolve os cartões com compra no mês', function () {
                 [
                     'id'        => $this->ids['nubank'], 'nome' => 'Nubank Ultravioleta', 'banco' => 'nubank',
                     'limite'    => 900000, 'dia_fechamento' => 28, 'dia_vencimento' => 6,
-                    'fatura'    => 44120, 'disponivel' => 855880, 'uso_limite' => 4.9,
+                    'fatura'    => 44120, 'em_aberto' => 359120, 'disponivel' => 540880, 'uso_limite' => 39.9,
                     'sem_final' => 0, 'sem_final_quantidade' => 0, 'aviso' => null,
                     'finais'    => [
                         ['final' => '4821', 'virtual' => false, 'apelido' => null, 'valor' => 45230],
@@ -134,7 +135,7 @@ it('bate com o KPI de gastos no cartão do resumo', function (?string $banco) {
         ->assertJsonPath('data.total_faturas', $gastosCartao);
 })->with([null, 'nubank', 'c6']);
 
-it('faz 3 consultas com 1 ou 50 lançamentos', function () {
+it('faz 5 consultas com 1 ou 50 lançamentos', function () {
     $contar = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -149,5 +150,27 @@ it('faz 3 consultas com 1 ou 50 lançamentos', function () {
     $nubank = Cartao::query()->findOrFail($this->ids['nubank']);
     Lancamento::factory()->count(50)->noCartao($nubank)->create(['data' => '2026-12-10']);
 
-    expect($antes)->toBe(3)->and($contar())->toBe(3);
+    expect($antes)->toBe(5)->and($contar())->toBe(5);
+});
+
+it('calcula uso e disponível pelo que falta pagar hoje, qualquer que seja o mês', function (string $mes) {
+    $this->withToken($this->token)
+        ->getJson("/v1/painel/cartoes?mes={$mes}&banco=nubank")
+        ->assertOk()
+        ->assertJsonPath('data.cartoes.0.em_aberto', 359120)
+        ->assertJsonPath('data.cartoes.0.disponivel', 540880)
+        ->assertJsonPath('data.cartoes.0.uso_limite', 39.9);
+})->with(['2026-12', '2027-01', '2027-03']);
+
+it('libera o limite quando a fatura é paga', function () {
+    $c6 = Cartao::query()->findOrFail($this->ids['c6']);
+    Lancamento::factory()->pagaFatura($c6, '2026-12')->create(['valor' => 12000, 'data' => '2026-12-18']);
+
+    $this->withToken($this->token)
+        ->getJson('/v1/painel/cartoes?mes=2026-12&banco=c6')
+        ->assertOk()
+        ->assertJsonPath('data.cartoes.0.fatura', 12000)
+        ->assertJsonPath('data.cartoes.0.em_aberto', 0)
+        ->assertJsonPath('data.cartoes.0.disponivel', 1200000)
+        ->assertJsonPath('data.cartoes.0.uso_limite', 0);
 });
