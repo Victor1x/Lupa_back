@@ -41,7 +41,7 @@ abstract class DadosCartaoRequest extends FormRequest
         ];
 
         if ($atual !== null) {
-            return [...$regras, 'banco' => ['prohibited'], 'finais' => ['prohibited']];
+            return [...$regras, ...$this->doBanco($atual), 'banco' => ['prohibited'], 'finais' => ['prohibited']];
         }
 
         return [
@@ -59,12 +59,15 @@ abstract class DadosCartaoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nome.unique'             => 'Você já tem um cartão com este nome neste banco.',
-            'banco.prohibited'        => 'O banco do cartão não muda: para trocar, cadastre outro cartão.',
-            'finais.prohibited'       => 'Os números são cadastrados em /v1/cartoes/{id}/finais.',
-            'finais.max'              => 'Um cartão pode ter até 20 números.',
-            'finais.*.final.regex'    => 'O número do cartão precisa ter 4 dígitos.',
-            'finais.*.final.distinct' => 'Este número está repetido na lista.',
+            'nome.unique'               => 'Você já tem um cartão com este nome neste banco.',
+            'banco.prohibited'          => 'O banco do cartão não muda: para trocar, cadastre outro cartão.',
+            'finais.prohibited'         => 'Os números são cadastrados em /v1/cartoes/{id}/finais.',
+            'finais.max'                => 'Um cartão pode ter até 20 números.',
+            'finais.*.final.regex'      => 'O número do cartão precisa ter 4 dígitos.',
+            'finais.*.final.distinct'   => 'Este número está repetido na lista.',
+            'limite.prohibited'         => 'O limite vem do banco: atualize pela conexão.',
+            'dia_fechamento.prohibited' => 'O dia de fechamento vem do banco: atualize pela conexão.',
+            'dia_vencimento.prohibited' => 'O dia de vencimento vem do banco: atualize pela conexão.',
         ];
     }
 
@@ -84,6 +87,25 @@ abstract class DadosCartaoRequest extends FormRequest
                 $validator->errors()->add('dia_vencimento', 'O dia de vencimento não pode ser igual ao dia de fechamento.');
             }
         }];
+    }
+
+    /**
+     * Cartão da Pluggy (12.2): o limite vem sempre do banco; cada dia, só quando o banco mandou
+     * (Open Finance não manda o fechamento, então ele continua editável).
+     *
+     * @return array<string, list<string>>
+     */
+    private function doBanco(Cartao $cartao): array
+    {
+        if (!$cartao->daPluggy()) {
+            return [];
+        }
+
+        return array_filter([
+            'limite'         => ['prohibited'],
+            'dia_fechamento' => $cartao->fechamento_do_banco ? ['prohibited'] : null,
+            'dia_vencimento' => $cartao->vencimento_do_banco ? ['prohibited'] : null,
+        ]);
     }
 
     /** Os dados validados, com o banco já convertido em id. */
