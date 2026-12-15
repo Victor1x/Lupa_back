@@ -25,6 +25,9 @@ it('lista só os cartões do usuário, com os números', function () {
             'limite'         => 900000,
             'dia_fechamento' => 28,
             'dia_vencimento' => 6,
+            'origem'         => 'manual',
+            'conexao_id'     => null,
+            'dias_do_banco'  => ['fechamento' => false, 'vencimento' => false],
             'finais'         => [
                 ['id' => $fisico->id, 'final' => '4821', 'virtual' => false, 'apelido' => null],
                 ['id' => $virtual->id, 'final' => '5678', 'virtual' => true, 'apelido' => 'Uber'],

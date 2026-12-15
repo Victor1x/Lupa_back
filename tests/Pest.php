@@ -92,3 +92,40 @@ function itemDaPluggy(string $id, int $userId, array $extra = []): array
         'nextAutoSyncAt'  => '2026-12-16T12:00:00.000Z',
     ], $extra);
 }
+
+/**
+ * Uma conta da Pluggy como `GET /accounts` devolve (valores em reais, como no sandbox).
+ *
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function contaDaPluggy(string $subtipo, array $extra = []): array
+{
+    $cartao = $subtipo === 'CREDIT_CARD';
+
+    return array_replace_recursive([
+        'id'            => (string) Illuminate\Support\Str::uuid(),
+        'type'          => $cartao ? 'CREDIT' : 'BANK',
+        'subtype'       => $subtipo,
+        'name'          => $cartao ? 'Mastercard Black' : 'Conta Corrente',
+        'marketingName' => $cartao ? 'Cartão Black' : 'GOLD Conta Corrente',
+        'number'        => $cartao ? 'xxxx8670' : '0001/12345-0',
+        'balance'       => $cartao ? 1500.25 : 21544.6,
+        'currencyCode'  => 'BRL',
+        'creditData'    => $cartao ? [
+            'creditLimit'      => 3000.0,
+            'balanceCloseDate' => '2026-12-03',
+            'balanceDueDate'   => '2026-12-12',
+        ] : null,
+    ], $extra);
+}
+
+/**
+ * `GET /accounts` falso, numa página só.
+ *
+ * @param  list<array<string, mixed>>  $contas
+ */
+function contasFalsas(array $contas): Illuminate\Http\Client\Response|GuzzleHttp\Promise\PromiseInterface
+{
+    return Illuminate\Support\Facades\Http::response(['results' => $contas, 'page' => 1, 'total' => count($contas), 'totalPages' => 1]);
+}

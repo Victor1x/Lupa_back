@@ -24,6 +24,8 @@ it('mostra a conta, com o nome do tipo e a data no fuso do negócio', function (
             'tipo_nome'     => 'Conta corrente',
             'saldo'         => -12000,
             'atualizado_em' => '2026-12-15T10:30:00-03:00',
+            'origem'        => 'manual',
+            'conexao_id'    => null,
         ]]);
 });
 
