@@ -36,7 +36,11 @@ class AppServiceProvider extends ServiceProvider
                 : $rule;
         });
 
-        // Painel: uma tela faz ~7 chamadas; 120 por minuto por usuário.
+        // Rotas autenticadas fora do painel: 120 por minuto por usuário.
+        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(120)
+            ->by((string) ($request->user()->id ?? $request->ip())));
+
+        // Painel: uma tela faz ~7 chamadas; 120 por minuto por usuário, separado do limite 'api'.
         RateLimiter::for('painel', fn (Request $request): Limit => Limit::perMinute(120)
             ->by((string) ($request->user()->id ?? $request->ip())));
     }

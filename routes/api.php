@@ -12,21 +12,24 @@ Route::prefix('v1')->name('v1.')->group(function () {
             ->name('login');
         //======================================================================
         Route::post('cadastro', Auth\CadastroController::class)
-            ->middleware('auth:sanctum')
+            ->middleware(['auth:sanctum', 'throttle:api'])
             ->name('cadastro');
     });
     //======================================================================
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::get('user', User\ShowController::class)->name('user.show');
         //======================================================================
         Route::get('bancos', Banco\IndexController::class)->name('bancos.index');
         //======================================================================
-        Route::prefix('painel')->name('painel.')->middleware('throttle:painel')->group(function () {
-            Route::get('saldos', Painel\SaldosController::class)->name('saldos');
-            Route::get('resumo', Painel\ResumoController::class)->name('resumo');
-            Route::get('gastos-mensais', Painel\GastosMensaisController::class)->name('gastos-mensais');
-        });
+        Route::prefix('painel')->name('painel.')
+            ->withoutMiddleware('throttle:api')
+            ->middleware('throttle:painel')
+            ->group(function () {
+                Route::get('saldos', Painel\SaldosController::class)->name('saldos');
+                Route::get('resumo', Painel\ResumoController::class)->name('resumo');
+                Route::get('gastos-mensais', Painel\GastosMensaisController::class)->name('gastos-mensais');
+            });
     });
 
     //======================================================================
