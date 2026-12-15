@@ -5,7 +5,7 @@ namespace App\Http\Requests\Painel;
 /**
  * Filtro de banco (da 5.2) + mês. Mês fora do formato AAAA-MM → 422.
  */
-final class FiltroPainelRequest extends FiltroBancoRequest
+class FiltroPainelRequest extends FiltroBancoRequest
 {
     /** @return array<string, mixed> */
     public function rules(): array
