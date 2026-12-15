@@ -18,9 +18,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property int $banco_id
  * @property int|null $cartao_id
+ * @property int|null $categoria_id
  * @property Natureza $natureza
  * @property Meio $meio
- * @property string|null $categoria
  * @property string $descricao
  * @property int $valor
  * @property \Illuminate\Support\Carbon $data
@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Banco $banco
  * @property-read \App\Models\Cartao|null $cartao
+ * @property-read \App\Models\Categoria|null $categoria
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Lancamento doBanco(?int $bancoId)
  * @method static Builder<static>|Lancamento doUsuario(\App\Models\User $user)
@@ -39,7 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento query()
  * @method static Builder<static>|Lancamento whereBancoId($value)
  * @method static Builder<static>|Lancamento whereCartaoId($value)
- * @method static Builder<static>|Lancamento whereCategoria($value)
+ * @method static Builder<static>|Lancamento whereCategoriaId($value)
  * @method static Builder<static>|Lancamento whereCompetencia($value)
  * @method static Builder<static>|Lancamento whereCreatedAt($value)
  * @method static Builder<static>|Lancamento whereData($value)
@@ -53,7 +54,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Lancamento whereValor($value)
  * @mixin \Eloquent
  */
-#[Fillable(['user_id', 'banco_id', 'cartao_id', 'natureza', 'meio', 'categoria', 'descricao', 'valor', 'data', 'hora'])]
+#[Fillable(['user_id', 'banco_id', 'cartao_id', 'categoria_id', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
 class Lancamento extends Model
 {
     /** @use HasFactory<LancamentoFactory> */
@@ -98,6 +99,12 @@ class Lancamento extends Model
     public function cartao(): BelongsTo
     {
         return $this->belongsTo(Cartao::class);
+    }
+
+    /** @return BelongsTo<Categoria, $this> */
+    public function categoria(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class);
     }
 
     /**
