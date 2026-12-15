@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Enums\StatusConexao;
 use App\Exceptions\Domain\ConexaoNaoEncontradaException;
-use App\Models\{Banco, Conexao, User};
+use App\Models\{Banco, Cartao, Conexao, Conta, User};
 use Illuminate\Support\{Carbon, Str};
 
 final class ConexaoService
 {
+    /** Cor neutra para o banco criado a partir de um conector. */
+    private const string COR_DE_BANCO_NOVO = '#6B7280';
+
     /**
      * A conexão do id, se o usuário puder (`view`, `update` ou `delete` da ConexaoPolicy).
      * Não existe, foi desconectada ou é de outro usuário: 404, sem revelar qual dos casos.
@@ -75,6 +78,47 @@ final class ConexaoService
         }
 
         return null;
+    }
+
+    /**
+     * Banco do Lupa para os dados da conexão. Sem banco ligado (conector que não está na
+     * tabela, como o "Pluggy Bank" do sandbox), cria um a partir do nome do conector.
+     */
+    public function bancoParaImportar(Conexao $conexao): Banco
+    {
+        if ($conexao->banco !== null) {
+            return $conexao->banco;
+        }
+
+        $slug  = Str::limit(Str::slug($conexao->conector_nome), 40, '') ?: "pluggy-{$conexao->conector_id}";
+        $banco = Banco::query()->firstOrCreate(['slug' => $slug], [
+            'nome' => Str::limit($conexao->conector_nome, 80, ''),
+            'cor'  => self::COR_DE_BANCO_NOVO,
+        ]);
+
+        $conexao->update(['banco_id' => $banco->id]);
+        $conexao->setRelation('banco', $banco);
+
+        return $banco;
+    }
+
+    /**
+     * Desliga da Pluggy as contas e os cartões da conexão (desconectada, removida ou que
+     * sumiram da Pluggy): os dados ficam no Lupa e voltam a ser editados à mão.
+     *
+     * @param list<string>|null $manter ids da Pluggy que continuam ligados (null = desliga todos)
+     */
+    public function desligarDados(Conexao $conexao, ?array $manter = null): void
+    {
+        $desligar = ['conexao_id' => null, 'pluggy_account_id' => null];
+
+        Conta::withTrashed()->where('conexao_id', $conexao->id)
+            ->when($manter !== null, fn ($query) => $query->whereNotIn('pluggy_account_id', $manter))
+            ->update($desligar);
+
+        Cartao::query()->where('conexao_id', $conexao->id)
+            ->when($manter !== null, fn ($query) => $query->whereNotIn('pluggy_account_id', $manter))
+            ->update([...$desligar, 'fechamento_do_banco' => false, 'vencimento_do_banco' => false]);
     }
 
     /**
