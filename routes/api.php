@@ -25,6 +25,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::prefix('painel')->name('painel.')->middleware('throttle:painel')->group(function () {
             Route::get('saldos', Painel\SaldosController::class)->name('saldos');
             Route::get('resumo', Painel\ResumoController::class)->name('resumo');
+            Route::get('gastos-mensais', Painel\GastosMensaisController::class)->name('gastos-mensais');
         });
     });
 
