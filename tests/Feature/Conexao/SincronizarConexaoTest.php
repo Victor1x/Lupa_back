@@ -1,12 +1,14 @@
 <?php
 
 use App\Enums\StatusConexao;
+use App\Jobs\SincronizarConexaoJob;
 use App\Models\{Conexao, User};
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\{Cache, Http};
+use Illuminate\Support\Facades\{Cache, Http, Queue};
 
 beforeEach(function () {
     Cache::flush();
+    Queue::fake();
     $this->usuario = User::factory()->create();
     $this->conexao = Conexao::factory()->for($this->usuario)->create();
     pluggyFalsa(['api.pluggy.ai/items/*' => Http::response(['id' => $this->conexao->pluggy_item_id])]);
@@ -23,6 +25,8 @@ it('pede a sincronização à Pluggy e responde 202', function () {
         ->assertJsonPath('data.status', 'UPDATING');
 
     Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_ends_with($r->url(), "/items/{$this->conexao->pluggy_item_id}"));
+    Queue::assertPushed(SincronizarConexaoJob::class, fn ($job) => $job->conexaoId === $this->conexao->id
+        && $job->conferencia === 1 && $job->delay !== null);
 });
 
 it('conexão que precisa ser refeita → 409, sem chamar a Pluggy', function (StatusConexao $status) {

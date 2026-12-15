@@ -40,7 +40,10 @@ it('atualiza status, erro, banco e datas a partir do item da Pluggy', function (
 });
 
 it('com pedirSincronizacao, pede à Pluggy antes de ler o item', function () {
-    pluggyFalsa(['api.pluggy.ai/items/*' => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id))]);
+    pluggyFalsa([
+        'api.pluggy.ai/items/*'   => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id)),
+        'api.pluggy.ai/accounts*' => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+    ]);
 
     rodarJob($this->conexao, pedir: true);
 

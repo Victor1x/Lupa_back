@@ -7,7 +7,10 @@ use App\Models\{Conta, User};
 use App\Services\ContaService;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** O PATCH só muda o saldo: banco e tipo não mudam (decisão 2). */
+/**
+ * O PATCH só muda o saldo: banco e tipo não mudam (decisão 2). Conta da Pluggy: o saldo vem
+ * do banco e também é recusado (12.2).
+ */
 final class AtualizarContaRequest extends FormRequest
 {
     private ?Conta $conta = null;
@@ -31,7 +34,9 @@ final class AtualizarContaRequest extends FormRequest
         return [
             'banco' => ['prohibited'],
             'tipo'  => ['prohibited'],
-            'saldo' => ['required', 'integer', 'min:-' . CriarContaRequest::LIMITE_SALDO, 'max:' . CriarContaRequest::LIMITE_SALDO],
+            'saldo' => $this->conta?->daPluggy()
+                ? ['prohibited']
+                : ['required', 'integer', 'min:-' . CriarContaRequest::LIMITE_SALDO, 'max:' . CriarContaRequest::LIMITE_SALDO],
         ];
     }
 
@@ -41,6 +46,7 @@ final class AtualizarContaRequest extends FormRequest
         return [
             'banco.prohibited' => 'O banco da conta não muda: para trocar, apague e cadastre outra.',
             'tipo.prohibited'  => 'O tipo da conta não muda: para trocar, apague e cadastre outra.',
+            'saldo.prohibited' => 'O saldo vem do banco: atualize pela conexão.',
         ];
     }
 

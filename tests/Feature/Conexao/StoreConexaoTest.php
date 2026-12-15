@@ -1,10 +1,12 @@
 <?php
 
+use App\Jobs\SincronizarConexaoJob;
 use App\Models\{Banco, Conexao, User};
-use Illuminate\Support\Facades\{Cache, Http};
+use Illuminate\Support\Facades\{Cache, Http, Queue};
 
 beforeEach(function () {
     Cache::flush();
+    Queue::fake();
     $this->usuario = User::factory()->create();
     $this->itemId  = '5c1e7d3a-0000-4000-8000-000000000001';
 });
@@ -28,6 +30,8 @@ it('registra a conexão conferindo o item na Pluggy', function () {
         ->assertJsonPath('data.proxima_sincronizacao_em', '2026-12-16T09:00:00-03:00');
 
     expect(Conexao::query()->sole()->user_id)->toBe($this->usuario->id);
+    Queue::assertPushed(SincronizarConexaoJob::class, fn ($job) => $job->conexaoId === Conexao::query()->sole()->id
+        && $job->conferencia === 1 && !$job->pedirSincronizacao);
 });
 
 it('liga ao banco do Lupa quando o nome do conector bate', function (string $conector, ?string $slug) {

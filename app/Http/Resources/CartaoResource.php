@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\OrigemDado;
 use App\Models\{Cartao, CartaoFinal};
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -25,6 +26,9 @@ final class CartaoResource extends JsonResource
             'limite'         => $cartao->limite,
             'dia_fechamento' => $cartao->dia_fechamento,
             'dia_vencimento' => $cartao->dia_vencimento,
+            'origem'         => OrigemDado::do($cartao->pluggy_account_id)->value,
+            'conexao_id'     => $cartao->conexao_id,
+            'dias_do_banco'  => ['fechamento' => $cartao->fechamento_do_banco, 'vencimento' => $cartao->vencimento_do_banco],
             'finais'         => $cartao->finais->sortBy('final')->values()->map(fn (CartaoFinal $final): array => [
                 'id'      => $final->id,
                 'final'   => $final->final,

@@ -53,6 +53,36 @@ final class PluggyService
     }
 
     /**
+     * Todas as contas do item (corrente, poupança e cartões), página a página (até 500 por página).
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function contas(string $itemId): array
+    {
+        $contas = [];
+        $pagina = 1;
+
+        do {
+            $resposta = $this->enviar('get', '/accounts?' . http_build_query(['itemId' => $itemId, 'page' => $pagina, 'pageSize' => 500]));
+            $lista    = $resposta->json('results');
+
+            foreach (is_array($lista) ? $lista : [] as $conta) {
+                if (is_array($conta)) {
+                    /** @var array<string, mixed> $conta */
+                    $contas[] = $conta;
+                }
+            }
+
+            $totalDePaginas = (int) $resposta->json('totalPages', 1);
+            $pagina++;
+        } while ($pagina <= $totalDePaginas);
+
+        return $contas;
+    }
+
+    /**
      * Pede uma sincronização do item (a Pluggy aceita 20 por minuto, por IP).
      *
      * @throws PluggyIndisponivelException
