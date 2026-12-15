@@ -38,6 +38,7 @@ describe('recálculo ao mudar o fechamento', function () {
         expect($compra->competencia)->toBe('2026-12');
 
         $this->cartao->update(['dia_fechamento' => 10]);
+        app(CompetenciaService::class)->recalcularDoCartao($this->cartao);
 
         expect($compra->fresh()?->competencia)->toBe('2027-01');
     });
@@ -46,6 +47,7 @@ describe('recálculo ao mudar o fechamento', function () {
         $novembro = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-11-01']);
 
         $this->cartao->update(['dia_fechamento' => 1]);
+        app(CompetenciaService::class)->recalcularDoCartao($this->cartao);
 
         expect($novembro->fresh()?->competencia)->toBe('2026-12');
     });
@@ -55,17 +57,26 @@ describe('recálculo ao mudar o fechamento', function () {
         expect($outubro->competencia)->toBe('2026-11');
 
         $this->cartao->update(['dia_fechamento' => 1]);
+        app(CompetenciaService::class)->recalcularDoCartao($this->cartao);
 
         expect($outubro->fresh()?->competencia)->toBe('2026-11');
     });
 
-    it('não recalcula quando muda outro campo', function () {
+    it('não recalcula sozinho ao salvar o cartão (quem recalcula é a Action)', function () {
         $compra = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-12-15']);
-        Lancamento::query()->whereKey($compra->id)->update(['competencia' => '1999-01']);
 
-        $this->cartao->update(['limite' => 1]);
+        $this->cartao->update(['dia_fechamento' => 10]);
 
-        expect($compra->fresh()?->competencia)->toBe('1999-01');
+        expect($compra->fresh()?->competencia)->toBe('2026-12');
+    });
+
+    it('devolve quantos lançamentos mudaram de mês', function () {
+        Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-12-15']);
+        Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-12-05']);
+
+        $this->cartao->update(['dia_fechamento' => 10]);
+
+        expect(app(CompetenciaService::class)->recalcularDoCartao($this->cartao))->toBe(1);
     });
 
     it('não mexe nas compras de outro cartão', function () {
@@ -73,6 +84,7 @@ describe('recálculo ao mudar o fechamento', function () {
         $compra = Lancamento::factory()->noCartao($outro)->create(['data' => '2026-12-15']);
 
         $this->cartao->update(['dia_fechamento' => 10]);
+        app(CompetenciaService::class)->recalcularDoCartao($this->cartao);
 
         expect($compra->fresh()?->competencia)->toBe('2026-12');
     });

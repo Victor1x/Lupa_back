@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Services\CompetenciaService;
 use Database\Factories\CartaoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -50,15 +49,6 @@ class Cartao extends Model
     use HasFactory;
 
     protected $table = 'cartoes';
-
-    protected static function booted(): void
-    {
-        static::updated(function (Cartao $cartao): void {
-            if ($cartao->wasChanged('dia_fechamento')) {
-                app(CompetenciaService::class)->recalcularDoCartao($cartao);
-            }
-        });
-    }
 
     /** @return array<string, string> */
     protected function casts(): array
