@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, User};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Painel, User};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -21,6 +21,10 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::get('user', User\ShowController::class)->name('user.show');
         //======================================================================
         Route::get('bancos', Banco\IndexController::class)->name('bancos.index');
+        //======================================================================
+        Route::prefix('painel')->name('painel.')->middleware('throttle:painel')->group(function () {
+            Route::get('saldos', Painel\SaldosController::class)->name('saldos');
+        });
     });
 
     //======================================================================

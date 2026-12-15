@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Banco;
 
+use App\Exceptions\Domain\BancosNaoEncontradosException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BancoResource;
 use App\Models\Banco;
@@ -11,9 +12,16 @@ final class IndexController extends Controller
 {
     /**
      * Lista todos os bancos (lista global, igual para todos os usuários), em ordem alfabética.
+     * Sem nenhum banco cadastrado, responde 404.
      */
     public function __invoke(): AnonymousResourceCollection
     {
-        return BancoResource::collection(Banco::query()->orderBy('nome')->get());
+        $bancos = Banco::query()->orderBy('nome')->get();
+
+        if ($bancos->isEmpty()) {
+            throw new BancosNaoEncontradosException();
+        }
+
+        return BancoResource::collection($bancos);
     }
 }
