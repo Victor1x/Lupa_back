@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, Divida, Painel, User};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, Categoria, Divida, Lancamento, Painel, Parcelamento, User};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -21,6 +21,23 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::get('user', User\ShowController::class)->name('user.show');
         //======================================================================
         Route::get('bancos', Banco\IndexController::class)->name('bancos.index');
+        //======================================================================
+        Route::get('categorias', Categoria\IndexController::class)->name('categorias.index');
+        Route::get('cartoes', Cartao\IndexController::class)->name('cartoes.index');
+        //======================================================================
+        Route::prefix('lancamentos')->name('lancamentos.')->group(function () {
+            Route::get('', Lancamento\IndexController::class)->name('index');
+            Route::post('', Lancamento\StoreController::class)->name('store');
+            Route::get('{lancamento}', Lancamento\ShowController::class)->whereNumber('lancamento')->name('show');
+            Route::patch('{lancamento}', Lancamento\UpdateController::class)->whereNumber('lancamento')->name('update');
+            Route::delete('{lancamento}', Lancamento\DestroyController::class)->whereNumber('lancamento')->name('destroy');
+        });
+        //======================================================================
+        Route::prefix('parcelamentos')->name('parcelamentos.')->group(function () {
+            Route::get('{parcelamento}', Parcelamento\ShowController::class)->whereUuid('parcelamento')->name('show');
+            Route::patch('{parcelamento}', Parcelamento\UpdateController::class)->whereUuid('parcelamento')->name('update');
+            Route::delete('{parcelamento}', Parcelamento\DestroyController::class)->whereUuid('parcelamento')->name('destroy');
+        });
         //======================================================================
         Route::prefix('dividas')->name('dividas.')->group(function () {
             Route::get('', Divida\IndexController::class)->name('index');
