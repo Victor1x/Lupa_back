@@ -5,15 +5,17 @@ namespace App\Actions\Painel;
 use App\DTOs\Painel\{FiltroBancoData, QuantoDevoData};
 use App\Enums\Natureza;
 use App\Exceptions\Domain\NadaEmAbertoException;
-use App\Models\{Cartao, Lancamento, User};
-use App\Services\FaturaService;
+use App\Models\{Cartao, Divida, Lancamento, User};
+use App\Services\{DividaService, FaturaService};
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 final class CalcularQuantoDevoAction
 {
-    public function __construct(private FaturaService $faturas)
-    {
+    public function __construct(
+        private FaturaService $faturas,
+        private DividaService $dividas,
+    ) {
     }
 
     public function execute(User $user, FiltroBancoData $filtro): QuantoDevoData
@@ -28,8 +30,9 @@ final class CalcularQuantoDevoAction
             ->get();
 
         $faturas = $this->faturas->emAberto($user, $cartoes, $hoje);
+        $dividas = $this->dividasEmAberto($user, $filtro->bancoId, $hoje);
 
-        if ($faturas === []) {
+        if ($faturas === [] && $dividas === []) {
             throw new NadaEmAbertoException();
         }
 
@@ -51,12 +54,16 @@ final class CalcularQuantoDevoAction
             ]);
 
         $cards               = array_values($resultado->all());
+        $totalFaturas        = array_sum(array_column($cards, 'em_aberto'));
+        $totalDividas        = array_sum(array_column($dividas, 'restante'));
         $pagamentosSemFatura = $this->pagamentosSemFatura($user, $filtro->bancoId, $hoje);
 
         return new QuantoDevoData(
             hoje: $hoje->toDateString(),
             banco: $filtro->bancoSlug,
-            total: array_sum(array_column($cards, 'em_aberto')),
+            total: $totalFaturas + $totalDividas,
+            totalFaturas: $totalFaturas,
+            totalDividas: $totalDividas,
             pagamentosSemFatura: $pagamentosSemFatura,
             aviso: match (true) {
                 $pagamentosSemFatura === 0 => null,
@@ -64,7 +71,42 @@ final class CalcularQuantoDevoAction
                 default                    => "{$pagamentosSemFatura} pagamentos de fatura sem a fatura indicada",
             },
             cartoes: $cards,
+            dividas: $dividas,
         );
+    }
+
+    /**
+     * Dívidas com saldo devedor, do próximo vencimento ao mais distante.
+     *
+     * @return list<array{id: int, descricao: string, banco: string, total: int, restante: int, parcela: int, parcelas_restantes: int, dia_vencimento: int, proximo_vencimento: string, percentual_pago: float}>
+     */
+    private function dividasEmAberto(User $user, ?int $bancoId, CarbonImmutable $hoje): array
+    {
+        $dividas = Divida::query()
+            ->doUsuario($user)
+            ->doBanco($bancoId)
+            ->where('dividas.restante', '>', 0)
+            ->join('bancos', 'bancos.id', '=', 'dividas.banco_id')
+            ->select('dividas.*', 'bancos.slug as banco_slug')
+            ->get()
+            ->map(fn (Divida $divida): array => [
+                'id'                 => $divida->id,
+                'descricao'          => $divida->descricao,
+                'banco'              => (string) $divida->getAttribute('banco_slug'),
+                'total'              => $divida->total,
+                'restante'           => $divida->restante,
+                'parcela'            => $divida->parcela,
+                'parcelas_restantes' => $divida->parcelas_restantes,
+                'dia_vencimento'     => $divida->dia_vencimento,
+                'proximo_vencimento' => $this->dividas->proximoVencimento($divida, $hoje)->toDateString(),
+                'percentual_pago'    => $this->dividas->percentualPago($divida),
+            ])
+            ->sortBy([
+                fn (array $a, array $b): int => $a['proximo_vencimento'] <=> $b['proximo_vencimento'],
+                fn (array $a, array $b): int => $a['descricao'] <=> $b['descricao'],
+            ]);
+
+        return array_values($dividas->all());
     }
 
     /**
