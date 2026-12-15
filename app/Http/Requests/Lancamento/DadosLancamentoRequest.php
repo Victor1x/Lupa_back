@@ -40,6 +40,24 @@ abstract class DadosLancamentoRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        return [...$this->regras(), ...$this->daPluggy() ? array_fill_keys(self::DO_BANCO, ['prohibited']) : []];
+    }
+
+    /**
+     * Campos que vêm do banco num lançamento da Pluggy (decisão 6 da 12.3): não são editados
+     * à mão. Descrição, categoria, natureza, meio e fatura paga continuam editáveis.
+     */
+    public const array DO_BANCO = ['valor', 'data', 'hora', 'banco', 'cartao', 'final', 'parcelas'];
+
+    /** O lançamento (ou a compra parcelada) editado veio da Pluggy? Ao criar, nunca. */
+    protected function daPluggy(): bool
+    {
+        return false;
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function regras(): array
+    {
         $presenca = $this->presenca();
         $cartoes  = Cartao::query()->where('user_id', $this->usuario()->id)->select('id');
         $limite   = CarbonImmutable::now((string) config('app.timezone_negocio'))->addYear()->toDateString();
@@ -67,6 +85,18 @@ abstract class DadosLancamentoRequest extends FormRequest
 
     /** @return array<string, string> */
     public function messages(): array
+    {
+        $doBanco = [];
+
+        foreach ($this->daPluggy() ? self::DO_BANCO : [] as $campo) {
+            $doBanco[$campo . '.prohibited'] = 'Vem do banco: atualize pela conexão.';
+        }
+
+        return [...$this->mensagens(), ...$doBanco];
+    }
+
+    /** @return array<string, string> */
+    private function mensagens(): array
     {
         return [
             'valor.not_in'               => 'O valor não pode ser zero.',
@@ -193,7 +223,8 @@ abstract class DadosLancamentoRequest extends FormRequest
             ? ($this->input('fatura_paga.competencia') === null ? null : (string) $this->input('fatura_paga.competencia'))
             : (isset($gravado['fatura_competencia']) ? (string) $gravado['fatura_competencia'] : null);
 
-        if ($natureza === Natureza::PagamentoFatura && $faturaCartao === null) {
+        // Exceção da Pluggy (12.3): pagamento da fatura de um cartão de outro banco vem sem a fatura.
+        if ($natureza === Natureza::PagamentoFatura && $faturaCartao === null && !$this->daPluggy()) {
             $erro('fatura_paga', 'Pagamento de fatura precisa dizer qual fatura paga (cartão e mês).');
 
             return;

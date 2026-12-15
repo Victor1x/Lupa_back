@@ -58,6 +58,11 @@ final class AtualizarParcelamentoRequest extends DadosLancamentoRequest
         ];
     }
 
+    protected function daPluggy(): bool
+    {
+        return $this->parcelas()->contains(fn (Lancamento $parcela): bool => $parcela->daPluggy());
+    }
+
     protected function presenca(): string
     {
         return 'sometimes';
