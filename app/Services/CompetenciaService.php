@@ -26,22 +26,28 @@ final class CompetenciaService
     }
 
     /**
-     * Recalcula a competência das compras do cartão que ainda podem estar numa fatura aberta:
-     * as com data a partir do 1º dia do mês anterior (no fuso do negócio). Faturas antigas não mudam.
+     * Recalcula a competência das compras do cartão com data a partir do 1º dia
+     * do mês anterior (decisão da 5.6), depois de mudar o dia de fechamento.
+     * Chamado pela AtualizarCartaoAction, dentro da transação.
+     *
+     * @return int quantos lançamentos mudaram de mês
      */
-    public function recalcularDoCartao(Cartao $cartao): void
+    public function recalcularDoCartao(Cartao $cartao): int
     {
         $inicio = CarbonImmutable::now((string) config('app.timezone_negocio'))
             ->startOfMonth()
             ->subMonthNoOverflow()
             ->toDateString();
 
-        $cartao->lancamentos()
+        return $cartao->lancamentos()
             ->where('data', '>=', $inicio)
             ->get()
-            ->each(function (Lancamento $lancamento) use ($cartao): void {
+            ->filter(function (Lancamento $lancamento) use ($cartao): bool {
                 $lancamento->setRelation('cartao', $cartao);
                 $lancamento->save();
-            });
+
+                return $lancamento->wasChanged('competencia');
+            })
+            ->count();
     }
 }
