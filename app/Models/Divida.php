@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\{Builder, Model};
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Empréstimo ou financiamento. O `restante` é o saldo devedor informado (com juros),
- * não calculado: só o banco sabe o valor real.
+ * não calculado: só o banco sabe o valor real. Apagar é soft delete (`deleted_at`).
  *
  * @property int $id
  * @property int $user_id
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $dia_vencimento
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Banco $banco
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Divida doBanco(?int $bancoId)
@@ -31,9 +33,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static \Database\Factories\DividaFactory factory($count = null, $state = [])
  * @method static Builder<static>|Divida newModelQuery()
  * @method static Builder<static>|Divida newQuery()
+ * @method static Builder<static>|Divida onlyTrashed()
  * @method static Builder<static>|Divida query()
  * @method static Builder<static>|Divida whereBancoId($value)
  * @method static Builder<static>|Divida whereCreatedAt($value)
+ * @method static Builder<static>|Divida whereDeletedAt($value)
  * @method static Builder<static>|Divida whereDescricao($value)
  * @method static Builder<static>|Divida whereDiaVencimento($value)
  * @method static Builder<static>|Divida whereId($value)
@@ -43,6 +47,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder<static>|Divida whereTotal($value)
  * @method static Builder<static>|Divida whereUpdatedAt($value)
  * @method static Builder<static>|Divida whereUserId($value)
+ * @method static Builder<static>|Divida withTrashed(bool $withTrashed = true)
+ * @method static Builder<static>|Divida withoutTrashed()
  * @mixin \Eloquent
  */
 #[Fillable(['user_id', 'banco_id', 'descricao', 'total', 'restante', 'parcela', 'parcelas_restantes', 'dia_vencimento'])]
@@ -50,6 +56,7 @@ class Divida extends Model
 {
     /** @use HasFactory<DividaFactory> */
     use HasFactory;
+    use SoftDeletes;
 
     protected $table = 'dividas';
 
