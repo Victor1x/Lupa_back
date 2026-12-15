@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, Categoria, Divida, Lancamento, Painel, Parcelamento, User};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Divida, Lancamento, Painel, Parcelamento, User};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -23,7 +23,16 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::get('bancos', Banco\IndexController::class)->name('bancos.index');
         //======================================================================
         Route::get('categorias', Categoria\IndexController::class)->name('categorias.index');
-        Route::get('cartoes', Cartao\IndexController::class)->name('cartoes.index');
+        Route::prefix('cartoes')->name('cartoes.')->group(function () {
+            Route::get('', Cartao\IndexController::class)->name('index');
+            Route::post('', Cartao\StoreController::class)->name('store');
+            Route::get('{cartao}', Cartao\ShowController::class)->whereNumber('cartao')->name('show');
+            Route::patch('{cartao}', Cartao\UpdateController::class)->whereNumber('cartao')->name('update');
+            Route::delete('{cartao}', Cartao\DestroyController::class)->whereNumber('cartao')->name('destroy');
+            Route::post('{cartao}/finais', CartaoFinal\StoreController::class)->whereNumber('cartao')->name('finais.store');
+            Route::patch('{cartao}/finais/{final}', CartaoFinal\UpdateController::class)->whereNumber(['cartao', 'final'])->name('finais.update');
+            Route::delete('{cartao}/finais/{final}', CartaoFinal\DestroyController::class)->whereNumber(['cartao', 'final'])->name('finais.destroy');
+        });
         //======================================================================
         Route::prefix('lancamentos')->name('lancamentos.')->group(function () {
             Route::get('', Lancamento\IndexController::class)->name('index');
