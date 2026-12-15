@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Actions\Pluggy\ImportarContasDaPluggyAction;
+use App\Enums\StatusConexao;
 use App\Models\Conexao;
 use App\Services\{ConexaoService, PluggyService};
 use DateTimeInterface;
@@ -10,9 +12,10 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\RateLimited;
 
 /**
- * Atualiza uma conexão a partir do item na Pluggy. Com `pedirSincronizacao`, antes pede à
- * Pluggy para sincronizar (o que a sincronização da madrugada faz). Nesta parte (12.1) só
- * atualiza a conexão; importar contas e lançamentos é da 12.2 e da 12.3.
+ * Atualiza uma conexão a partir do item na Pluggy e, com o item atualizado, importa as contas
+ * e os cartões (12.2). Com `pedirSincronizacao`, antes pede à Pluggy para sincronizar (o que a
+ * madrugada faz). Sem webhook, enquanto a Pluggy ainda sincroniza, confere de novo a cada
+ * 2 minutos, por até 30 minutos (`conferencia` conta as voltas).
  */
 final class SincronizarConexaoJob implements ShouldQueue
 {
@@ -21,9 +24,15 @@ final class SincronizarConexaoJob implements ShouldQueue
     /** Espera entre as tentativas quando a Pluggy falha. */
     public int $backoff = 60;
 
+    /** Conferências enquanto a Pluggy sincroniza: 15 × 2 minutos = 30 minutos. */
+    public const int MAX_CONFERENCIAS = 15;
+
+    public const int MINUTOS_ENTRE_CONFERENCIAS = 2;
+
     public function __construct(
         public readonly int $conexaoId,
         public readonly bool $pedirSincronizacao = false,
+        public readonly int $conferencia = 0,
     ) {
     }
 
@@ -42,7 +51,7 @@ final class SincronizarConexaoJob implements ShouldQueue
         return now()->addHours(2);
     }
 
-    public function handle(PluggyService $pluggy, ConexaoService $conexoes): void
+    public function handle(PluggyService $pluggy, ConexaoService $conexoes, ImportarContasDaPluggyAction $importar): void
     {
         $conexao = Conexao::query()->find($this->conexaoId);
 
@@ -58,11 +67,31 @@ final class SincronizarConexaoJob implements ShouldQueue
 
         if ($item === null) {
             $conexao->update(['erro' => 'A conexão foi removida na Pluggy.']);
+            $conexoes->desligarDados($conexao);
             $conexao->delete();
 
             return;
         }
 
         $conexoes->atualizarDoItem($conexao, $item);
+
+        if ($conexao->status === StatusConexao::Atualizada) {
+            $importar->execute($conexao);
+
+            return;
+        }
+
+        if ($this->deveConferirDeNovo($conexao)) {
+            self::dispatch($conexao->id, false, $this->conferencia + 1)
+                ->delay(now()->addMinutes(self::MINUTOS_ENTRE_CONFERENCIAS));
+        }
+    }
+
+    /** Só volta quem pediu a sincronização (botão, registro ou madrugada), nunca o webhook. */
+    private function deveConferirDeNovo(Conexao $conexao): bool
+    {
+        return $conexao->status === StatusConexao::Atualizando
+            && ($this->pedirSincronizacao || $this->conferencia > 0)
+            && $this->conferencia < self::MAX_CONFERENCIAS;
     }
 }
