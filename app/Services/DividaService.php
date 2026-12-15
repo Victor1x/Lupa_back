@@ -2,7 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Divida;
+use App\Exceptions\Domain\DividaNaoEncontradaException;
+use App\Models\{Divida, User};
 use Carbon\CarbonImmutable;
 
 /**
@@ -10,6 +11,29 @@ use Carbon\CarbonImmutable;
  */
 final class DividaService
 {
+    /** "Hoje" no fuso do negócio, à meia-noite. */
+    public function hoje(): CarbonImmutable
+    {
+        return CarbonImmutable::now((string) config('app.timezone_negocio'))->startOfDay();
+    }
+
+    /**
+     * A dívida do id, se o usuário puder (`view`, `update` ou `delete` da DividaPolicy).
+     * Não existe, foi apagada ou é de outro usuário: 404, sem revelar qual dos casos.
+     *
+     * @throws DividaNaoEncontradaException
+     */
+    public function doUsuario(User $user, int $id, string $habilidade): Divida
+    {
+        $divida = Divida::query()->find($id);
+
+        if ($divida === null || $user->cannot($habilidade, $divida)) {
+            throw new DividaNaoEncontradaException();
+        }
+
+        return $divida;
+    }
+
     /**
      * Próximo dia de vencimento a partir de hoje, inclusive.
      * Dia que não existe no mês vira o último dia (31 em fevereiro → 28/02).

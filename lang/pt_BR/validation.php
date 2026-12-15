@@ -186,13 +186,22 @@ return [
     */
 
     'attributes' => [
-        'mes'      => 'mês',
-        'banco'    => 'banco',
-        'filtro'   => 'filtro',
-        'username' => 'usuário',
-        'password' => 'senha',
-        'name'     => 'nome',
-        'papel'    => 'papel',
+        'mes'                => 'mês',
+        'banco'              => 'banco',
+        'filtro'             => 'filtro',
+        'username'           => 'usuário',
+        'password'           => 'senha',
+        'name'               => 'nome',
+        'papel'              => 'papel',
+        'descricao'          => 'descrição',
+        'total'              => 'total',
+        'restante'           => 'restante',
+        'parcela'            => 'parcela',
+        'parcelas_restantes' => 'parcelas restantes',
+        'dia_vencimento'     => 'dia de vencimento',
+        'situacao'           => 'situação',
+        'page'               => 'página',
+        'per_page'           => 'itens por página',
     ],
 
 ];
