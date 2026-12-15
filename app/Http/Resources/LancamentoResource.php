@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\OrigemDado;
+
 use App\Models\Lancamento;
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -43,6 +45,8 @@ final class LancamentoResource extends JsonResource
                 'cartao_id'   => $lancamento->fatura_cartao_id,
                 'competencia' => $lancamento->fatura_competencia,
             ],
+            'origem'     => OrigemDado::do($lancamento->pluggy_transaction_id)->value,
+            'conexao_id' => $lancamento->conexao_id,
         ];
     }
 

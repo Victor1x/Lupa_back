@@ -54,6 +54,8 @@ it('cria o gasto no cartão e responde 201 com o contrato', function () {
         'categoria'    => ['slug' => 'transporte', 'nome' => 'Transporte', 'cor' => Categoria::query()->sole()->cor, 'icone' => '🏷️'],
         'parcelamento' => null,
         'fatura_paga'  => null,
+        'origem'       => 'manual',
+        'conexao_id'   => null,
     ]]);
 
     expect(Lancamento::query()->findOrFail($id)->user_id)->toBe($this->usuario->id);

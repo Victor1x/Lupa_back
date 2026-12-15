@@ -30,6 +30,11 @@ final class AtualizarLancamentoRequest extends DadosLancamentoRequest
         return $this->lancamento ?? throw new \LogicException('O lançamento só existe depois da validação.');
     }
 
+    protected function daPluggy(): bool
+    {
+        return $this->lancamento()->daPluggy();
+    }
+
     protected function presenca(): string
     {
         return 'sometimes';

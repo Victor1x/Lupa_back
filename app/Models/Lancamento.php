@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property int $user_id
  * @property int $banco_id
+ * @property int|null $conexao_id
+ * @property string|null $pluggy_transaction_id
  * @property int|null $cartao_id
  * @property int|null $cartao_final_id
  * @property int|null $categoria_id
@@ -27,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $parcelas
  * @property int|null $fatura_cartao_id
  * @property string|null $fatura_competencia
+ * @property string|null $fatura_prevista
+ * @property bool $removido_no_banco
  * @property Natureza $natureza
  * @property Meio $meio
  * @property string $descricao
@@ -41,6 +45,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read \App\Models\Cartao|null $cartao
  * @property-read \App\Models\CartaoFinal|null $cartaoFinal
  * @property-read \App\Models\Categoria|null $categoria
+ * @property-read \App\Models\Conexao|null $conexao
  * @property-read \App\Models\Cartao|null $faturaCartao
  * @property-read \App\Models\User $user
  * @method static Builder<static>|Lancamento doBanco(?int $bancoId)
@@ -55,12 +60,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Lancamento whereCartaoId($value)
  * @method static Builder<static>|Lancamento whereCategoriaId($value)
  * @method static Builder<static>|Lancamento whereCompetencia($value)
+ * @method static Builder<static>|Lancamento whereConexaoId($value)
  * @method static Builder<static>|Lancamento whereCreatedAt($value)
  * @method static Builder<static>|Lancamento whereData($value)
  * @method static Builder<static>|Lancamento whereDeletedAt($value)
  * @method static Builder<static>|Lancamento whereDescricao($value)
  * @method static Builder<static>|Lancamento whereFaturaCartaoId($value)
  * @method static Builder<static>|Lancamento whereFaturaCompetencia($value)
+ * @method static Builder<static>|Lancamento whereFaturaPrevista($value)
  * @method static Builder<static>|Lancamento whereHora($value)
  * @method static Builder<static>|Lancamento whereId($value)
  * @method static Builder<static>|Lancamento whereMeio($value)
@@ -68,6 +75,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Lancamento whereParcela($value)
  * @method static Builder<static>|Lancamento whereParcelamento($value)
  * @method static Builder<static>|Lancamento whereParcelas($value)
+ * @method static Builder<static>|Lancamento wherePluggyTransactionId($value)
+ * @method static Builder<static>|Lancamento whereRemovidoNoBanco($value)
  * @method static Builder<static>|Lancamento whereUpdatedAt($value)
  * @method static Builder<static>|Lancamento whereUserId($value)
  * @method static Builder<static>|Lancamento whereValor($value)
@@ -75,7 +84,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @method static Builder<static>|Lancamento withoutTrashed()
  * @mixin \Eloquent
  */
-#[Fillable(['user_id', 'banco_id', 'cartao_id', 'cartao_final_id', 'categoria_id', 'parcelamento', 'parcela', 'parcelas', 'fatura_cartao_id', 'fatura_competencia', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora'])]
+#[Fillable(['user_id', 'banco_id', 'cartao_id', 'cartao_final_id', 'categoria_id', 'parcelamento', 'parcela', 'parcelas', 'fatura_cartao_id', 'fatura_competencia', 'natureza', 'meio', 'descricao', 'valor', 'data', 'hora', 'conexao_id', 'pluggy_transaction_id', 'fatura_prevista', 'removido_no_banco'])]
 class Lancamento extends Model
 {
     /** @use HasFactory<LancamentoFactory> */
@@ -92,8 +101,10 @@ class Lancamento extends Model
                 $lancamento->unsetRelation('cartao');
             }
 
-            $lancamento->competencia = app(CompetenciaService::class)
-                ->calcular($lancamento->data, $lancamento->cartao);
+            // O mês da fatura que o banco prevê vale mais que o calculado (12.3): o Open
+            // Finance não manda o dia de fechamento do cartão.
+            $lancamento->competencia = $lancamento->fatura_prevista
+                ?? app(CompetenciaService::class)->calcular($lancamento->data, $lancamento->cartao);
         });
     }
 
@@ -107,6 +118,8 @@ class Lancamento extends Model
             'data'     => 'date',
             'parcela'  => 'integer',
             'parcelas' => 'integer',
+
+            'removido_no_banco' => 'boolean',
         ];
     }
 
@@ -126,6 +139,18 @@ class Lancamento extends Model
     public function cartao(): BelongsTo
     {
         return $this->belongsTo(Cartao::class);
+    }
+
+    /** @return BelongsTo<Conexao, $this> */
+    public function conexao(): BelongsTo
+    {
+        return $this->belongsTo(Conexao::class);
+    }
+
+    /** Veio da Pluggy (12.3)? Então valor, data, banco, cartão e parcelas não são editados à mão. */
+    public function daPluggy(): bool
+    {
+        return $this->pluggy_transaction_id !== null;
     }
 
     /** @return BelongsTo<CartaoFinal, $this> */

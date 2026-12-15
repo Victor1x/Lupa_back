@@ -39,6 +39,8 @@ it('devolve o pagamento de fatura com a fatura paga', function () {
             'categoria'    => null,
             'parcelamento' => null,
             'fatura_paga'  => ['cartao_id' => $this->cartao->id, 'competencia' => '2026-11'],
+            'origem'       => 'manual',
+            'conexao_id'   => null,
         ]]);
 });
 

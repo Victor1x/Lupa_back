@@ -129,3 +129,36 @@ function contasFalsas(array $contas): Illuminate\Http\Client\Response|GuzzleHttp
 {
     return Illuminate\Support\Facades\Http::response(['results' => $contas, 'page' => 1, 'total' => count($contas), 'totalPages' => 1]);
 }
+
+/**
+ * Uma transação da Pluggy como o `/v2/transactions` devolve (12.3).
+ *
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function transacaoDaPluggy(array $extra = []): array
+{
+    return array_replace_recursive([
+        'id'                 => (string) Illuminate\Support\Str::uuid(),
+        'description'        => 'Supermercado Bom Preço',
+        'currencyCode'       => 'BRL',
+        'amount'             => 75.5,
+        'date'               => '2026-12-10T00:00:00.000Z',
+        'type'               => 'DEBIT',
+        'status'             => 'POSTED',
+        'category'           => 'Groceries',
+        'operationType'      => null,
+        'paymentData'        => null,
+        'creditCardMetadata' => null,
+    ], $extra);
+}
+
+/**
+ * Resposta do `/v2/transactions`: uma página, com o cursor da próxima (ou null).
+ *
+ * @param list<array<string, mixed>> $transacoes
+ */
+function transacoesFalsas(array $transacoes, ?string $proxima = null): Illuminate\Http\Client\Response|GuzzleHttp\Promise\PromiseInterface
+{
+    return Illuminate\Support\Facades\Http::response(['results' => $transacoes, 'next' => $proxima]);
+}
