@@ -13,11 +13,13 @@ final class UserResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'        => $this->id,
-            'name'      => $this->name,
-            'username'  => $this->username,
-            'papel'     => $this->papel->value,
-            'criado_em' => $this->created_at?->toIso8601String(),
+            'id'            => $this->id,
+            'name'          => $this->name,
+            'username'      => $this->username,
+            'papel'         => $this->papel->value,
+            'ativo'         => $this->estaAtivo(),
+            'desativado_em' => $this->desativado_em?->toIso8601String(),
+            'criado_em'     => $this->created_at?->toIso8601String(),
         ];
     }
 }
