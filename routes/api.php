@@ -29,6 +29,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 Route::get('saldos', Painel\SaldosController::class)->name('saldos');
                 Route::get('resumo', Painel\ResumoController::class)->name('resumo');
                 Route::get('gastos-mensais', Painel\GastosMensaisController::class)->name('gastos-mensais');
+                Route::get('categorias', Painel\CategoriasController::class)->name('categorias');
             });
     });
 
