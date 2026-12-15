@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Actions\Pluggy\{ImportarContasDaPluggyAction, ImportarLancamentosDaPluggyAction};
+use App\Actions\Pluggy\{ImportarContasDaPluggyAction, ImportarDividasDaPluggyAction, ImportarFaturasDaPluggyAction, ImportarLancamentosDaPluggyAction};
 use App\Enums\StatusConexao;
 use App\Models\Conexao;
 use App\Services\{ConexaoService, PluggyService};
@@ -55,7 +55,9 @@ final class SincronizarConexaoJob implements ShouldQueue
         PluggyService $pluggy,
         ConexaoService $conexoes,
         ImportarContasDaPluggyAction $importar,
+        ImportarFaturasDaPluggyAction $importarFaturas,
         ImportarLancamentosDaPluggyAction $importarLancamentos,
+        ImportarDividasDaPluggyAction $importarDividas,
     ): void {
         $conexao = Conexao::query()->find($this->conexaoId);
 
@@ -80,8 +82,12 @@ final class SincronizarConexaoJob implements ShouldQueue
         $conexoes->atualizarDoItem($conexao, $item);
 
         if ($conexao->status === StatusConexao::Atualizada) {
+            // Faturas antes dos lançamentos: os dias do cartão e os vencimentos reais já valem
+            // para o mês das compras e para ligar o pagamento de fatura (12.4).
             $importar->execute($conexao);
+            $importarFaturas->execute($conexao);
             $importarLancamentos->execute($conexao);
+            $importarDividas->execute($conexao);
 
             return;
         }

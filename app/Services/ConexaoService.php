@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Enums\StatusConexao;
 use App\Exceptions\Domain\ConexaoNaoEncontradaException;
-use App\Models\{Banco, Cartao, Conexao, Conta, Lancamento, User};
+use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Lancamento, User};
 use Illuminate\Support\{Carbon, Str};
 
 final class ConexaoService
@@ -116,14 +116,20 @@ final class ConexaoService
             ->when($manter !== null, fn ($query) => $query->whereNotIn('pluggy_account_id', $manter))
             ->update($desligar);
 
-        Cartao::query()->where('conexao_id', $conexao->id)
-            ->when($manter !== null, fn ($query) => $query->whereNotIn('pluggy_account_id', $manter))
-            ->update([...$desligar, 'fechamento_do_banco' => false, 'vencimento_do_banco' => false]);
+        $cartoes = Cartao::query()->where('conexao_id', $conexao->id)
+            ->when($manter !== null, fn ($query) => $query->whereNotIn('pluggy_account_id', $manter));
+
+        // As faturas do banco saem junto: o painel volta a calcular a fatura desses cartões (12.4).
+        Fatura::query()->whereIn('cartao_id', (clone $cartoes)->select('id'))->delete();
+
+        $cartoes->update([...$desligar, 'fechamento_do_banco' => false, 'vencimento_do_banco' => false]);
 
         // Desconectar de vez: os lançamentos ficam no Lupa, como digitados à mão (12.3).
         if ($manter === null) {
             Lancamento::withTrashed()->where('conexao_id', $conexao->id)
                 ->update(['conexao_id' => null, 'pluggy_transaction_id' => null, 'fatura_prevista' => null, 'removido_no_banco' => false]);
+
+            Divida::withTrashed()->where('conexao_id', $conexao->id)->update(['conexao_id' => null, 'pluggy_loan_id' => null]);
         }
     }
 
