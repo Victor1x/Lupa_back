@@ -221,6 +221,8 @@ return [
         'tipo'                    => 'tipo',
         'saldo'                   => 'saldo',
         'senha_atual'             => 'senha atual',
+        'item_id'                 => 'conexão',
+        'conexao'                 => 'conexão',
         'ativo'                   => 'ativo',
         'categoria'               => 'categoria',
         'parcelas'                => 'parcelas',
