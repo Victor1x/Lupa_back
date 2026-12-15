@@ -38,9 +38,10 @@ final class CalcularSaldosAction
     }
 
     /**
-     * Os dois tipos sempre presentes, na ordem do enum. Percentual com uma casa;
-     * o último tipo fecha em 100 para o arredondamento não dar 99,9 ou 100,1.
-     * Total zero ou negativo → percentuais 0.
+     * Os dois tipos sempre presentes, na ordem do enum. Percentual com uma casa,
+     * sobre o valor absoluto do total: saldo negativo dá percentual negativo.
+     * O último tipo fecha a conta (100 com total positivo, −100 com total negativo)
+     * para o arredondamento não dar 99,9 ou 100,1. Total zero → percentuais 0.
      *
      * @param  Collection<int, object{slug: string, nome: string, tipo: string, saldo: int|string}> $linhas
      * @return list<array{tipo: TipoConta, valor: int, percentual: float}>
@@ -50,6 +51,8 @@ final class CalcularSaldosAction
         $tipos     = TipoConta::cases();
         $ultimo    = array_key_last($tipos);
         $acumulado = 0.0;
+        $base      = abs($total);
+        $soma      = $total > 0 ? 100.0 : -100.0;
         $resultado = [];
 
         foreach ($tipos as $indice => $tipo) {
@@ -57,12 +60,12 @@ final class CalcularSaldosAction
                 ->where('tipo', $tipo->value)
                 ->sum(fn (object $linha): int => (int) $linha->saldo);
 
-            if ($total <= 0) {
+            if ($total === 0) {
                 $percentual = 0.0;
             } elseif ($indice === $ultimo) {
-                $percentual = round(100 - $acumulado, 1);
+                $percentual = round($soma - $acumulado, 1);
             } else {
-                $percentual = round($valor / $total * 100, 1);
+                $percentual = round($valor / $base * 100, 1);
                 $acumulado += $percentual;
             }
 

@@ -74,7 +74,7 @@ it('faz os percentuais somarem exatamente 100', function () {
         ->and($saldos->porTipo[1]['percentual'])->toBe(87.7);
 });
 
-it('zera os percentuais quando o total é negativo', function () {
+it('mantém o sinal do saldo quando o total é negativo', function () {
     $banco = Banco::factory()->create();
     criarConta($this->usuario, $banco, TipoConta::Corrente, -50000);
     criarConta($this->usuario, $banco, TipoConta::Poupanca, 20000);
@@ -82,7 +82,34 @@ it('zera os percentuais quando o total é negativo', function () {
     $saldos = calcularSaldos($this->usuario);
 
     expect($saldos->total)->toBe(-30000)
-        ->and(array_column($saldos->porTipo, 'percentual'))->toBe([0.0, 0.0]);
+        ->and(array_column($saldos->porTipo, 'percentual'))->toBe([-166.7, 66.7]);
+});
+
+it('dá percentuais negativos quando todos os saldos são negativos', function () {
+    $banco = Banco::factory()->create();
+    criarConta($this->usuario, $banco, TipoConta::Corrente, -30000);
+    criarConta($this->usuario, $banco, TipoConta::Poupanca, -10000);
+
+    expect(array_column(calcularSaldos($this->usuario)->porTipo, 'percentual'))->toBe([-75.0, -25.0]);
+});
+
+it('faz os percentuais somarem exatamente -100 quando o total é negativo', function () {
+    $banco = Banco::factory()->create();
+    criarConta($this->usuario, $banco, TipoConta::Corrente, -1225);
+    criarConta($this->usuario, $banco, TipoConta::Poupanca, -8775);
+
+    $percentuais = array_column(calcularSaldos($this->usuario)->porTipo, 'percentual');
+
+    expect(round(array_sum($percentuais), 1))->toBe(-100.0)
+        ->and($percentuais)->toBe([-12.3, -87.7]);
+});
+
+it('zera os percentuais quando o total é zero', function () {
+    $banco = Banco::factory()->create();
+    criarConta($this->usuario, $banco, TipoConta::Corrente, -20000);
+    criarConta($this->usuario, $banco, TipoConta::Poupanca, 20000);
+
+    expect(array_column(calcularSaldos($this->usuario)->porTipo, 'percentual'))->toBe([0.0, 0.0]);
 });
 
 it('ordena os bancos do maior saldo para o menor', function () {
