@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conta, Divida, Lancamento, Painel, Parcelamento, Perfil, Usuario};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conexao, Conta, Divida, Lancamento, Painel, Parcelamento, Perfil, Pluggy, Usuario};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -19,6 +19,10 @@ Route::prefix('v1')->name('v1.')->group(function () {
             ->middleware(['auth:sanctum', 'throttle:api'])
             ->name('logout');
     });
+    //======================================================================
+
+    // Pluggy: público, protegido pelo segredo no header (o controller confere).
+    Route::post('pluggy/webhook', Pluggy\WebhookController::class)->name('pluggy.webhook');
     //======================================================================
 
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
@@ -59,6 +63,18 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::get('{parcelamento}', Parcelamento\ShowController::class)->whereUuid('parcelamento')->name('show');
             Route::patch('{parcelamento}', Parcelamento\UpdateController::class)->whereUuid('parcelamento')->name('update');
             Route::delete('{parcelamento}', Parcelamento\DestroyController::class)->whereUuid('parcelamento')->name('destroy');
+        });
+        //======================================================================
+        Route::prefix('conexoes')->name('conexoes.')->group(function () {
+            Route::post('token', Conexao\TokenController::class)->name('token');
+            Route::get('', Conexao\IndexController::class)->name('index');
+            Route::post('', Conexao\StoreController::class)->name('store');
+            Route::get('{conexao}', Conexao\ShowController::class)->whereNumber('conexao')->name('show');
+            Route::post('{conexao}/sincronizar', Conexao\SincronizarController::class)
+                ->whereNumber('conexao')
+                ->middleware('throttle:sincronizar')
+                ->name('sincronizar');
+            Route::delete('{conexao}', Conexao\DestroyController::class)->whereNumber('conexao')->name('destroy');
         });
         //======================================================================
         Route::prefix('contas')->name('contas.')->group(function () {
