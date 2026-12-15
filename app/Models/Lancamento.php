@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\{Meio, Natureza};
+use App\Services\CompetenciaService;
+use Database\Factories\LancamentoFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\{Builder, Model};
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * A competência não é preenchida por quem cria o lançamento: ela é sempre
+ * calculada pelo CompetenciaService ao salvar (criar ou atualizar).
+ *
+ * @property int $id
+ * @property int $user_id
+ * @property int $banco_id
+ * @property int|null $cartao_id
+ * @property Natureza $natureza
+ * @property Meio $meio
+ * @property string|null $categoria
+ * @property string $descricao
+ * @property int $valor
+ * @property \Illuminate\Support\Carbon $data
+ * @property string|null $hora
+ * @property string $competencia
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\Banco $banco
+ * @property-read \App\Models\Cartao|null $cartao
+ * @property-read \App\Models\User $user
+ * @method static Builder<static>|Lancamento doBanco(?int $bancoId)
+ * @method static Builder<static>|Lancamento doUsuario(\App\Models\User $user)
+ * @method static \Database\Factories\LancamentoFactory factory($count = null, $state = [])
+ * @method static Builder<static>|Lancamento newModelQuery()
+ * @method static Builder<static>|Lancamento newQuery()
+ * @method static Builder<static>|Lancamento query()
+ * @method static Builder<static>|Lancamento whereBancoId($value)
+ * @method static Builder<static>|Lancamento whereCartaoId($value)
+ * @method static Builder<static>|Lancamento whereCategoria($value)
+ * @method static Builder<static>|Lancamento whereCompetencia($value)
+ * @method static Builder<static>|Lancamento whereCreatedAt($value)
+ * @method static Builder<static>|Lancamento whereData($value)
+ * @method static Builder<static>|Lancamento whereDescricao($value)
+ * @method static Builder<static>|Lancamento whereHora($value)
+ * @method static Builder<static>|Lancamento whereId($value)
+ * @method static Builder<static>|Lancamento whereMeio($value)
+ * @method static Builder<static>|Lancamento whereNatureza($value)
+ * @method static Builder<static>|Lancamento whereUpdatedAt($value)
+ * @method static Builder<static>|Lancamento whereUserId($value)
+ * @method static Builder<static>|Lancamento whereValor($value)
+ * @mixin \Eloquent
+ */
+#[Fillable(['user_id', 'banco_id', 'cartao_id', 'natureza', 'meio', 'categoria', 'descricao', 'valor', 'data', 'hora'])]
+class Lancamento extends Model
+{
+    /** @use HasFactory<LancamentoFactory> */
+    use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saving(function (Lancamento $lancamento): void {
+            if ($lancamento->isDirty('cartao_id')) {
+                $lancamento->unsetRelation('cartao');
+            }
+
+            $lancamento->competencia = app(CompetenciaService::class)
+                ->calcular($lancamento->data, $lancamento->cartao);
+        });
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'natureza' => Natureza::class,
+            'meio'     => Meio::class,
+            'valor'    => 'integer',
+            'data'     => 'date',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Banco, $this> */
+    public function banco(): BelongsTo
+    {
+        return $this->belongsTo(Banco::class);
+    }
+
+    /** @return BelongsTo<Cartao, $this> */
+    public function cartao(): BelongsTo
+    {
+        return $this->belongsTo(Cartao::class);
+    }
+
+    /**
+     * Só os lançamentos do usuário informado (isolamento entre usuários).
+     *
+     * @param Builder<Lancamento> $query
+     */
+    public function scopeDoUsuario(Builder $query, User $user): void
+    {
+        $query->where('lancamentos.user_id', $user->id);
+    }
+
+    /**
+     * Só os lançamentos do banco informado; sem banco (null), não filtra.
+     *
+     * @param Builder<Lancamento> $query
+     */
+    public function scopeDoBanco(Builder $query, ?int $bancoId): void
+    {
+        $query->when($bancoId !== null, fn (Builder $query) => $query->where('lancamentos.banco_id', $bancoId));
+    }
+}
