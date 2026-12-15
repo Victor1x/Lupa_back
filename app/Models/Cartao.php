@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CompetenciaService;
 use Database\Factories\CartaoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +23,8 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Banco $banco
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\CartaoFinal> $finais
+ * @property-read int|null $finais_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lancamento> $lancamentos
  * @property-read int|null $lancamentos_count
  * @property-read \App\Models\User $user
@@ -48,6 +51,15 @@ class Cartao extends Model
 
     protected $table = 'cartoes';
 
+    protected static function booted(): void
+    {
+        static::updated(function (Cartao $cartao): void {
+            if ($cartao->wasChanged('dia_fechamento')) {
+                app(CompetenciaService::class)->recalcularDoCartao($cartao);
+            }
+        });
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -68,6 +80,12 @@ class Cartao extends Model
     public function banco(): BelongsTo
     {
         return $this->belongsTo(Banco::class);
+    }
+
+    /** @return HasMany<CartaoFinal, $this> */
+    public function finais(): HasMany
+    {
+        return $this->hasMany(CartaoFinal::class);
     }
 
     /** @return HasMany<Lancamento, $this> */
