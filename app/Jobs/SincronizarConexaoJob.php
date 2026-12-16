@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Actions\Pluggy\{ImportarContasDaPluggyAction, ImportarDividasDaPluggyAction, ImportarFaturasDaPluggyAction, ImportarLancamentosDaPluggyAction};
 use App\Enums\StatusConexao;
+use App\Exceptions\Domain\PluggyIndisponivelException;
 use App\Models\Conexao;
 use App\Services\{ConexaoService, PluggyService};
 use DateTimeInterface;
@@ -65,8 +66,8 @@ final class SincronizarConexaoJob implements ShouldQueue
             return;
         }
 
-        if ($this->pedirSincronizacao && !$conexao->status->precisaReconectar()) {
-            $pluggy->sincronizar($conexao->pluggy_item_id);
+        if ($this->pedirSincronizacao && !$conexao->status->precisaReconectar() && !$conexao->atualizaSozinha()) {
+            $this->pedirSincronizacao($pluggy, $conexao);
         }
 
         $item = $pluggy->item($conexao->pluggy_item_id);
@@ -104,5 +105,22 @@ final class SincronizarConexaoJob implements ShouldQueue
         return $conexao->status === StatusConexao::Atualizando
             && ($this->pedirSincronizacao || $this->conferencia > 0)
             && $this->conferencia < self::MAX_CONFERENCIAS;
+    }
+
+    /**
+     * Pede a sincronização à Pluggy. Item que já está atualizando ou que não aceita
+     * sincronização manual (MeuPluggy) não é erro: o job só segue para a leitura (12.7).
+     *
+     * @throws PluggyIndisponivelException
+     */
+    private function pedirSincronizacao(PluggyService $pluggy, Conexao $conexao): void
+    {
+        try {
+            $pluggy->sincronizar($conexao->pluggy_item_id);
+        } catch (PluggyIndisponivelException $erro) {
+            if (!in_array($erro->codigoDaPluggy, ['ITEM_IS_ALREADY_UPDATING', 'MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED'], true)) {
+                throw $erro;
+            }
+        }
     }
 }
