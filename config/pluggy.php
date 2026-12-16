@@ -12,6 +12,14 @@
 
 return [
 
+    // Conectores cujos itens se atualizam sozinhos e não aceitam sincronização manual
+    // (`PATCH /items/{id}`): o MeuPluggy (uso pessoal) atualiza a cada 24 h (12.7).
+    'conectores_que_atualizam_sozinhos' => [200],
+
+    // Conectores que não dizem o banco (o MeuPluggy é sempre "MeuPluggy", qualquer que seja o
+    // banco): o banco do Lupa sai do nome da conta corrente ou poupança (12.7, item d).
+    'conectores_sem_banco' => [200],
+
     // Janela lida a cada sincronização: 12 meses na primeira, 60 dias nas seguintes.
     'meses_na_primeira_importacao' => 12,
     'dias_relidos'                 => 60,

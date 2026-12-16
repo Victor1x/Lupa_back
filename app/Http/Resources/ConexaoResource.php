@@ -25,6 +25,7 @@ final class ConexaoResource extends JsonResource
             'erro'                     => $conexao->erro,
             'sincronizado_em'          => $this->noFuso($conexao->sincronizado_em),
             'proxima_sincronizacao_em' => $this->noFuso($conexao->proxima_sincronizacao_em),
+            'atualiza_sozinha'         => $conexao->atualizaSozinha(),
         ];
     }
 

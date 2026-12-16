@@ -82,6 +82,18 @@ class Conexao extends Model
         ];
     }
 
+    /**
+     * O item se atualiza sozinho na Pluggy e não aceita sincronização manual (MeuPluggy, 12.7):
+     * o Lupa só lê e importa.
+     */
+    public function atualizaSozinha(): bool
+    {
+        /** @var list<int> $conectores */
+        $conectores = config('pluggy.conectores_que_atualizam_sozinhos', []);
+
+        return in_array($this->conector_id, $conectores, true);
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
