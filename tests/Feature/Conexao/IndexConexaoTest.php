@@ -37,6 +37,16 @@ it('mostra uma conexão com o status em português', function () {
         ->assertJsonPath('data.erro', 'Senha inválida');
 });
 
+it('diz se a conexão se atualiza sozinha (MeuPluggy)', function () {
+    $meuPluggy = Conexao::factory()->for($this->usuario)->create(['conector_id' => 200, 'conector_nome' => 'MeuPluggy']);
+    $comum     = Conexao::factory()->for($this->usuario)->create(['conector_nome' => 'Pluggy Bank']);
+
+    $token = tokenDeUsuario($this->usuario);
+
+    $this->withToken($token)->getJson("/v1/conexoes/{$meuPluggy->id}")->assertOk()->assertJsonPath('data.atualiza_sozinha', true);
+    $this->withToken($token)->getJson("/v1/conexoes/{$comum->id}")->assertOk()->assertJsonPath('data.atualiza_sozinha', false);
+});
+
 it('conexão de outro, desconectada ou inexistente → 404', function (string $caso) {
     $id = match ($caso) {
         'outro'        => Conexao::factory()->create()->id,
