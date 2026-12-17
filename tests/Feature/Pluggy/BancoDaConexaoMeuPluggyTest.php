@@ -5,7 +5,7 @@ use App\Enums\TipoConta;
 use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Investimento, Lancamento, User};
 use App\Services\ConexaoService;
 use Illuminate\Support\{Carbon, Str};
-use Illuminate\Support\Facades\{Cache};
+use Illuminate\Support\Facades\{Cache, Http};
 
 beforeEach(function () {
     Cache::flush();
@@ -139,4 +139,57 @@ it('o banco do conector não é apagado enquanto outra conexão ainda usa', func
     importarMeuPluggy($this->conexao, [$this->corrente]);
 
     expect(Banco::query()->whereKey($meuPluggy->id)->exists())->toBeTrue();
+});
+
+it('job inteiro: conexão já no banco certo continua nele, sem recriar o banco do conector', function () {
+    $this->conexao->update(['banco_id' => $this->c6->id]);
+    Conta::factory()->for($this->usuario)->create(['banco_id' => $this->c6->id, 'tipo' => TipoConta::Corrente, 'conexao_id' => $this->conexao->id, 'pluggy_account_id' => $this->corrente['id']]);
+    $vazio = Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]);
+
+    pluggyFalsa([
+        'api.pluggy.ai/items/*'          => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->usuario->id, ['connector' => ['id' => 200, 'name' => 'MeuPluggy']])),
+        'api.pluggy.ai/accounts*'        => contasFalsas([$this->corrente, $this->cartao]),
+        'api.pluggy.ai/bills*'           => $vazio,
+        'api.pluggy.ai/v2/transactions*' => transacoesFalsas([]),
+        'api.pluggy.ai/loans*'           => $vazio,
+        'api.pluggy.ai/investments*'     => $vazio,
+    ]);
+
+    app()->call([new App\Jobs\SincronizarConexaoJob($this->conexao->id, true), 'handle']);
+
+    expect($this->conexao->fresh()->banco_id)->toBe($this->c6->id)
+        ->and(Banco::query()->where('slug', 'meupluggy')->exists())->toBeFalse();
+});
+
+it('conexão sem banco com dados no C6 usa o C6, sem criar o banco do conector', function () {
+    Conta::factory()->for($this->usuario)->create(['banco_id' => $this->c6->id, 'tipo' => TipoConta::Corrente, 'conexao_id' => $this->conexao->id, 'pluggy_account_id' => $this->corrente['id']]);
+
+    // Só o cartão, sem nome de conta: o banco não sai das contas da Pluggy.
+    importarMeuPluggy($this->conexao, [$this->cartao]);
+
+    expect($this->conexao->fresh()->banco_id)->toBe($this->c6->id)
+        ->and(Cartao::query()->sole()->banco_id)->toBe($this->c6->id)
+        ->and(Banco::query()->where('slug', 'meupluggy')->exists())->toBeFalse();
+});
+
+it('outra importação antes das contas também usa o banco dos dados', function () {
+    Cartao::factory()->for($this->usuario)->create(['banco_id' => $this->c6->id, 'conexao_id' => $this->conexao->id, 'pluggy_account_id' => $this->cartao['id']]);
+
+    $banco = app(ConexaoService::class)->bancoParaImportar($this->conexao->fresh());
+
+    expect($banco->id)->toBe($this->c6->id)
+        ->and($this->conexao->fresh()->banco_id)->toBe($this->c6->id)
+        ->and(Banco::query()->where('slug', 'meupluggy')->exists())->toBeFalse();
+});
+
+it('conexão no banco do conector vazio, com os dados no C6, volta para o C6 e o banco vazio some', function () {
+    $meuPluggy = Banco::factory()->create(['slug' => 'meupluggy', 'nome' => 'MeuPluggy']);
+    $this->conexao->update(['banco_id' => $meuPluggy->id]);
+    Conta::factory()->for($this->usuario)->create(['banco_id' => $this->c6->id, 'tipo' => TipoConta::Corrente, 'conexao_id' => $this->conexao->id, 'pluggy_account_id' => $this->corrente['id']]);
+
+    importarMeuPluggy($this->conexao, [$this->corrente, $this->cartao]);
+
+    expect($this->conexao->fresh()->banco_id)->toBe($this->c6->id)
+        ->and(Conta::query()->sole()->banco_id)->toBe($this->c6->id)
+        ->and(Banco::query()->whereKey($meuPluggy->id)->exists())->toBeFalse();
 });

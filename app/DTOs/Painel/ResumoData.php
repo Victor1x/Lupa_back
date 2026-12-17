@@ -12,6 +12,7 @@ final readonly class ResumoData
         public ?string $banco,
         public int $gastos,
         public int $gastosCartao,
+        public int $gastosForaCartao,
         public int $transferencias,
         public int $qtdTransferencias,
         public int $guardado,

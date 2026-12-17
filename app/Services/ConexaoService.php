@@ -149,8 +149,9 @@ final class ConexaoService
     }
 
     /**
-     * Banco do Lupa para os dados da conexão. Sem banco ligado (conector que não está na
-     * tabela, como o "Pluggy Bank" do sandbox), cria um a partir do nome do conector.
+     * Banco do Lupa para os dados da conexão. Sem banco ligado, usa o banco onde os dados da
+     * conexão já estão (16, regra A3); sem dados (conector que não está na tabela, como o
+     * "Pluggy Bank" do sandbox), cria um a partir do nome do conector (regra A4).
      */
     public function bancoParaImportar(Conexao $conexao): Banco
     {
@@ -158,14 +159,31 @@ final class ConexaoService
             return $conexao->banco;
         }
 
+        $banco = $this->bancoDosDados($conexao) ?? $this->criarBancoDoConector($conexao);
+
+        $conexao->update(['banco_id' => $banco->id]);
+        $conexao->setRelation('banco', $banco);
+
+        return $banco;
+    }
+
+    /** O banco onde já estão as contas ou os cartões desta conexão (o de menor id, se houver mais de um). */
+    private function bancoDosDados(Conexao $conexao): ?Banco
+    {
+        return Banco::query()
+            ->whereIn('id', Conta::withTrashed()->where('conexao_id', $conexao->id)->select('banco_id'))
+            ->orWhereIn('id', Cartao::query()->where('conexao_id', $conexao->id)->select('banco_id'))
+            ->orderBy('id')
+            ->first();
+    }
+
+    private function criarBancoDoConector(Conexao $conexao): Banco
+    {
         $slug  = $this->slugDoConector($conexao);
         $banco = Banco::query()->firstOrCreate(['slug' => $slug], [
             'nome' => Str::limit($conexao->conector_nome, 80, ''),
             'cor'  => self::COR_DE_BANCO_NOVO,
         ]);
-
-        $conexao->update(['banco_id' => $banco->id]);
-        $conexao->setRelation('banco', $banco);
 
         return $banco;
     }

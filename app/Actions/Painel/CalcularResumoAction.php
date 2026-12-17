@@ -39,6 +39,8 @@ final class CalcularResumoAction
             banco: $filtro->bancoSlug,
             gastos: $this->soma($gastos),
             gastosCartao: $this->soma($gastos->where('meio', Meio::Cartao->value)),
+            // Débito, pix, boleto e outro: o mesmo que o filtro "debito" do gráfico mensal.
+            gastosForaCartao: $this->soma($gastos->where('meio', '!=', Meio::Cartao->value)),
             transferencias: $this->soma($linhas->where('natureza', Natureza::TransferenciaTerceiros->value)),
             qtdTransferencias: (int) $linhas
                 ->where('natureza', Natureza::TransferenciaTerceiros->value)
