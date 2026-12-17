@@ -74,6 +74,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 ->whereNumber('conexao')
                 ->middleware('throttle:sincronizar')
                 ->name('sincronizar');
+            Route::patch('{conexao}', Conexao\UpdateController::class)->whereNumber('conexao')->name('update');
             Route::delete('{conexao}', Conexao\DestroyController::class)->whereNumber('conexao')->name('destroy');
         });
         //======================================================================

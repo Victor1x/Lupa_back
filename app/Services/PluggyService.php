@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Exceptions\Domain\PluggyIndisponivelException;
 use Illuminate\Http\Client\{ConnectionException, PendingRequest, Response};
-use Illuminate\Support\Facades\{Cache, Http};
+use Illuminate\Support\Facades\{Cache, Http, Log};
+use JsonSerializable;
+use stdClass;
 
 /**
  * Cliente da API da Pluggy, com o Http do Laravel (sem SDK).
@@ -182,7 +184,14 @@ final class PluggyService
      */
     public function sincronizar(string $itemId): void
     {
-        $this->enviar('patch', "/items/{$itemId}", []);
+        // A Pluggy exige um objeto JSON (`{}`); um array PHP vazio sairia como lista (`[]`) e
+        // seria recusado com 400 INVALID_PARAMETERS (12.7).
+        $this->enviar('patch', "/items/{$itemId}", new class () implements JsonSerializable {
+            public function jsonSerialize(): stdClass
+            {
+                return new stdClass();
+            }
+        });
     }
 
     /**
@@ -196,11 +205,11 @@ final class PluggyService
     }
 
     /**
-     * @param  array<string, mixed>|null  $corpo
+     * @param  array<string, mixed>|JsonSerializable|null  $corpo
      *
      * @throws PluggyIndisponivelException
      */
-    private function enviar(string $metodo, string $caminho, ?array $corpo = null, bool $aceitar404 = false): Response
+    private function enviar(string $metodo, string $caminho, array|JsonSerializable|null $corpo = null, bool $aceitar404 = false): Response
     {
         $resposta = $this->chamar($metodo, $caminho, $corpo, $this->apiKey());
 
@@ -213,15 +222,27 @@ final class PluggyService
             return $resposta;
         }
 
-        throw new PluggyIndisponivelException();
+        $codigo = $resposta->json('codeDescription');
+        $codigo = is_string($codigo) ? $codigo : null;
+
+        // Só o caminho, o status e o que a Pluggy respondeu: nunca a chave nem as credenciais.
+        Log::warning('A Pluggy recusou o pedido.', [
+            'metodo'   => strtoupper($metodo),
+            'caminho'  => strtok($caminho, '?'),
+            'status'   => $resposta->status(),
+            'codigo'   => $codigo,
+            'mensagem' => is_string($resposta->json('message')) ? $resposta->json('message') : null,
+        ]);
+
+        throw new PluggyIndisponivelException($codigo);
     }
 
     /**
-     * @param  array<string, mixed>|null  $corpo
+     * @param  array<string, mixed>|JsonSerializable|null  $corpo
      *
      * @throws PluggyIndisponivelException
      */
-    private function chamar(string $metodo, string $caminho, ?array $corpo, string $apiKey): Response
+    private function chamar(string $metodo, string $caminho, array|JsonSerializable|null $corpo, string $apiKey): Response
     {
         try {
             $pedido = $this->http()->withHeaders(['X-API-KEY' => $apiKey]);

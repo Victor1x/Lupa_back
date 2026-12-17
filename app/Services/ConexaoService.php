@@ -58,7 +58,14 @@ final class ConexaoService
      */
     public function atualizarDoItem(Conexao $conexao, array $item): Conexao
     {
-        $conexao->update($this->camposDoItem($item));
+        $campos = $this->camposDoItem($item);
+
+        // Conector que não diz o banco: o banco achado pelas contas (ou escolhido à mão) fica.
+        if ($this->escondeBanco($campos['conector_id'])) {
+            unset($campos['banco_id']);
+        }
+
+        $conexao->update($campos);
 
         return $conexao;
     }
@@ -80,6 +87,67 @@ final class ConexaoService
         return null;
     }
 
+    /** O conector não diz qual é o banco (MeuPluggy, 12.7)? */
+    public function escondeBanco(int $conectorId): bool
+    {
+        /** @var list<int> $conectores */
+        $conectores = config('pluggy.conectores_sem_banco', []);
+
+        return in_array($conectorId, $conectores, true);
+    }
+
+    /** O banco foi criado só a partir do nome do conector (ex.: "MeuPluggy")? */
+    public function ehBancoDoConector(Banco $banco, Conexao $conexao): bool
+    {
+        return $banco->slug === $this->slugDoConector($conexao);
+    }
+
+    /**
+     * O banco de verdade de uma conexão de conector que não diz o banco, pelo nome da conta
+     * corrente (ou da poupança) que a Pluggy manda (ex.: "C6 BANK" → C6 Bank). Banco que não
+     * está na lista do Lupa é criado com esse nome. Null quando não precisa trocar: conector
+     * que diz o banco, banco já achado ou escolhido à mão, ou nenhuma conta com nome.
+     *
+     * @param  list<array<string, mixed>>  $contasDaPluggy
+     */
+    public function bancoDasContas(Conexao $conexao, array $contasDaPluggy): ?Banco
+    {
+        if (!$this->escondeBanco($conexao->conector_id)) {
+            return null;
+        }
+
+        if ($conexao->banco !== null && !$this->ehBancoDoConector($conexao->banco, $conexao)) {
+            return null;
+        }
+
+        $nome = null;
+
+        foreach (['CHECKING_ACCOUNT', 'SAVINGS_ACCOUNT'] as $subtipo) {
+            foreach ($contasDaPluggy as $conta) {
+                $nomeDaConta = $this->texto($conta['name'] ?? null);
+
+                if ($nome === null && ($conta['subtype'] ?? null) === $subtipo && $nomeDaConta !== null) {
+                    $nome = trim($nomeDaConta);
+                }
+            }
+        }
+
+        if ($nome === null || $nome === '') {
+            return null;
+        }
+
+        $id = $this->bancoDoConector($nome);
+
+        if ($id !== null) {
+            return Banco::query()->findOrFail($id);
+        }
+
+        return Banco::query()->firstOrCreate(
+            ['slug' => Str::limit(Str::slug($nome), 40, '') ?: "pluggy-{$conexao->conector_id}"],
+            ['nome' => Str::limit(Str::title(Str::lower($nome)), 80, ''), 'cor' => self::COR_DE_BANCO_NOVO],
+        );
+    }
+
     /**
      * Banco do Lupa para os dados da conexão. Sem banco ligado (conector que não está na
      * tabela, como o "Pluggy Bank" do sandbox), cria um a partir do nome do conector.
@@ -90,7 +158,7 @@ final class ConexaoService
             return $conexao->banco;
         }
 
-        $slug  = Str::limit(Str::slug($conexao->conector_nome), 40, '') ?: "pluggy-{$conexao->conector_id}";
+        $slug  = $this->slugDoConector($conexao);
         $banco = Banco::query()->firstOrCreate(['slug' => $slug], [
             'nome' => Str::limit($conexao->conector_nome, 80, ''),
             'cor'  => self::COR_DE_BANCO_NOVO,
@@ -141,6 +209,11 @@ final class ConexaoService
     public function itemEhDoUsuario(array $item, User $user): bool
     {
         return (string) data_get($item, 'clientUserId') === (string) $user->id;
+    }
+
+    private function slugDoConector(Conexao $conexao): string
+    {
+        return Str::limit(Str::slug($conexao->conector_nome), 40, '') ?: "pluggy-{$conexao->conector_id}";
     }
 
     private function normalizar(string $texto): string

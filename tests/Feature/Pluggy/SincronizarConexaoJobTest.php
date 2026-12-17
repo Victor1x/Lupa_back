@@ -52,6 +52,33 @@ it('com pedirSincronizacao, pede à Pluggy antes de ler o item', function () {
     expect($this->conexao->fresh()->status)->toBe(StatusConexao::Atualizada);
 });
 
+it('rotina das 03:00 com MeuPluggy: não pede sincronização, só lê e importa', function () {
+    $this->conexao->update(['conector_id' => 200]);
+    pluggyFalsa([
+        'api.pluggy.ai/items/*'   => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id, ['connector' => ['id' => 200, 'name' => 'MeuPluggy']])),
+        'api.pluggy.ai/accounts*' => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/loans*'    => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+    ]);
+
+    rodarJob($this->conexao, pedir: true);
+
+    Http::assertNotSent(fn (Request $r) => $r->method() === 'PATCH');
+    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'accounts'));
+    expect($this->conexao->fresh()->status)->toBe(StatusConexao::Atualizada);
+});
+
+it('com pedirSincronizacao, item já atualizando ou que não aceita sincronizar não derruba o job', function (string $codigo) {
+    pluggyFalsa([
+        'api.pluggy.ai/items/*' => fn (Request $r) => $r->method() === 'PATCH'
+            ? Http::response(['codeDescription' => $codigo], $codigo === 'ITEM_IS_ALREADY_UPDATING' ? 409 : 400)
+            : Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id, ['status' => 'UPDATING'])),
+    ]);
+
+    rodarJob($this->conexao, pedir: true);
+
+    expect($this->conexao->fresh()->status)->toBe(StatusConexao::Atualizando);
+})->with(['ITEM_IS_ALREADY_UPDATING', 'MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED']);
+
 it('status desconhecido da Pluggy vira Desatualizada', function () {
     pluggyFalsa(['api.pluggy.ai/items/*' => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id, ['status' => 'NOVO_STATUS']))]);
 

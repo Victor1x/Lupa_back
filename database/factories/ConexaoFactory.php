@@ -21,7 +21,7 @@ class ConexaoFactory extends Factory
         return [
             'user_id'        => User::factory(),
             'pluggy_item_id' => fake()->uuid(),
-            'conector_id'    => fake()->numberBetween(1, 999),
+            'conector_id'    => fake()->numberBetween(201, 999),
             'conector_nome'  => 'Pluggy Bank',
             'banco_id'       => null,
             'status'         => StatusConexao::Atualizada,

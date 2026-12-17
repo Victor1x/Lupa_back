@@ -2,6 +2,7 @@
 
 namespace App\Actions\Pluggy;
 
+use App\Actions\Conexao\TrocarBancoDaConexaoAction;
 use App\Enums\TipoConta;
 use App\Exceptions\Domain\PluggyIndisponivelException;
 use App\Models\{Banco, Cartao, Conexao, Conta};
@@ -34,6 +35,7 @@ final class ImportarContasDaPluggyAction
         private readonly PluggyService $pluggy,
         private readonly ConexaoService $conexoes,
         private readonly CompetenciaService $competencias,
+        private readonly TrocarBancoDaConexaoAction $trocarBanco,
     ) {
     }
 
@@ -47,6 +49,14 @@ final class ImportarContasDaPluggyAction
         $contasDaPluggy = $this->pluggy->contas($conexao->pluggy_item_id);
 
         return DB::transaction(function () use ($conexao, $contasDaPluggy): array {
+            // Conector que não diz o banco (MeuPluggy): acha o banco pelas contas e leva para
+            // ele o que já tinha sido importado no banco do conector (12.7, item d).
+            $doBanco = $this->conexoes->bancoDasContas($conexao, $contasDaPluggy);
+
+            if ($doBanco !== null) {
+                $this->trocarBanco->execute($conexao, $doBanco);
+            }
+
             $banco    = $this->conexoes->bancoParaImportar($conexao);
             $vistas   = [];
             $contagem = ['contas' => 0, 'cartoes' => 0, 'ignoradas' => 0];

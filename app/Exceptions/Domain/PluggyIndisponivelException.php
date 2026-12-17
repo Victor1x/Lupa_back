@@ -7,7 +7,11 @@ use Illuminate\Http\JsonResponse;
 
 final class PluggyIndisponivelException extends Exception
 {
-    public function __construct()
+    /**
+     * @param  string|null  $codigoDaPluggy  `codeDescription` que a Pluggy mandou ao recusar o pedido
+     *                                       (ex.: `ITEM_IS_ALREADY_UPDATING`); null em falha de rede.
+     */
+    public function __construct(public readonly ?string $codigoDaPluggy = null)
     {
         parent::__construct('Não foi possível falar com a Pluggy. Tente de novo em instantes.');
     }
