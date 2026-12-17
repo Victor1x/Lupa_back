@@ -2,7 +2,7 @@
 
 use App\Actions\Pluggy\ImportarContasDaPluggyAction;
 use App\Enums\TipoConta;
-use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Lancamento, User};
+use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Investimento, Lancamento, User};
 use App\Services\ConexaoService;
 use Illuminate\Support\{Carbon, Str};
 use Illuminate\Support\Facades\{Cache};
@@ -62,10 +62,11 @@ it('move o que já estava no banco "MeuPluggy" e apaga esse banco', function () 
     $conta  = Conta::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'tipo' => TipoConta::Corrente, 'conexao_id' => $this->conexao->id, 'pluggy_account_id' => $this->corrente['id']]);
     $cartao = Cartao::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'conexao_id' => $this->conexao->id, 'pluggy_account_id' => $this->cartao['id']]);
     $cartao->finais()->create(['final' => '8670', 'virtual' => false]);
-    $compra = Lancamento::factory()->for($this->usuario)->noCartao($cartao)->create(['conexao_id' => $this->conexao->id, 'pluggy_transaction_id' => (string) Str::uuid()]);
-    $fatura = Fatura::factory()->for($cartao)->create(['competencia' => '2026-12']);
-    $pix    = Lancamento::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'conexao_id' => $this->conexao->id, 'pluggy_transaction_id' => (string) Str::uuid()]);
-    $divida = Divida::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'conexao_id' => $this->conexao->id, 'pluggy_loan_id' => 'contrato-1']);
+    $compra       = Lancamento::factory()->for($this->usuario)->noCartao($cartao)->create(['conexao_id' => $this->conexao->id, 'pluggy_transaction_id' => (string) Str::uuid()]);
+    $fatura       = Fatura::factory()->for($cartao)->create(['competencia' => '2026-12']);
+    $pix          = Lancamento::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'conexao_id' => $this->conexao->id, 'pluggy_transaction_id' => (string) Str::uuid()]);
+    $divida       = Divida::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'conexao_id' => $this->conexao->id, 'pluggy_loan_id' => 'contrato-1']);
+    $investimento = Investimento::factory()->for($this->usuario)->create(['banco_id' => $meuPluggy->id, 'conexao_id' => $this->conexao->id]);
 
     importarMeuPluggy($this->conexao, [$this->corrente, $this->cartao]);
 
@@ -75,6 +76,7 @@ it('move o que já estava no banco "MeuPluggy" e apaga esse banco', function () 
         ->and($pix->fresh()->banco_id)->toBe($this->c6->id)
         ->and($fatura->fresh()->cartao_id)->toBe($cartao->id)
         ->and($divida->fresh()->banco_id)->toBe($this->c6->id)
+        ->and($investimento->fresh()->banco_id)->toBe($this->c6->id)
         ->and(Conta::query()->count())->toBe(1)
         ->and(Cartao::query()->count())->toBe(1)
         ->and(Banco::query()->whereKey($meuPluggy->id)->exists())->toBeFalse();

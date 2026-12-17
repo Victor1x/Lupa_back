@@ -33,6 +33,7 @@ it('com o item atualizado, importa contas e cartões', function () {
         'api.pluggy.ai/v2/transactions*' => transacoesFalsas([]),
         'api.pluggy.ai/bills*'           => contasFalsas([]),
         'api.pluggy.ai/loans*'           => contasFalsas([]),
+        'api.pluggy.ai/investments*'     => contasFalsas([]),
     ]);
 
     rodar($this->conexao);
