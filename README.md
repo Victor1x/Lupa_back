@@ -44,6 +44,8 @@ Para a importação da Pluggy e as rotinas agendadas funcionarem, deixe rodando 
 ./vendor/bin/sail artisan schedule:work   # agendador: rotinas diárias (veja abaixo)
 ```
 
+A fila carrega o código uma vez e continua rodando. **Depois de trocar de branch ou mesclar um PR, reinicie a fila** (`./vendor/bin/sail artisan queue:restart` e suba o `queue:work` de novo), para ela não rodar código antigo.
+
 ### Variáveis do `.env` que você precisa preencher
 
 Os valores ficam só no seu `.env` (que não vai para o Git). Nunca coloque valores reais no `.env.example`.
@@ -146,7 +148,7 @@ Todas aceitam `?banco=<slug>`; as marcadas com mês aceitam `?mes=YYYY-MM` (padr
 | Método | Rota | O que faz |
 |---|---|---|
 | `GET` | `/painel/saldos` | saldo total, por tipo de conta e por banco, com percentuais |
-| `GET` | `/painel/resumo` | (mês) gastos, gastos no cartão, transferências, guardado, faturas pagas, receitas e saldo |
+| `GET` | `/painel/resumo` | (mês) gastos (no cartão e fora dele), transferências, guardado, faturas pagas, receitas e saldo |
 | `GET` | `/painel/gastos-mensais` | (mês) série de 12 meses até o mês, por banco; `?filtro=` escolhe o que somar |
 | `GET` | `/painel/categorias` | (mês) gastos por categoria |
 | `GET` | `/painel/cartoes` | (mês) fatura de cada cartão no mês |
