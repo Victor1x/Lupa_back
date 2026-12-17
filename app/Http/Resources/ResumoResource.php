@@ -17,6 +17,7 @@ final class ResumoResource extends JsonResource
             'banco'              => $this->resource->banco,
             'gastos'             => $this->resource->gastos,
             'gastos_cartao'      => $this->resource->gastosCartao,
+            'gastos_fora_cartao' => $this->resource->gastosForaCartao,
             'transferencias'     => $this->resource->transferencias,
             'qtd_transferencias' => $this->resource->qtdTransferencias,
             'guardado'           => $this->resource->guardado,

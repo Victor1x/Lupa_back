@@ -25,6 +25,7 @@ it('devolve os KPIs do mês com os dados de demonstração', function () {
             'banco'              => null,
             'gastos'             => 71270,
             'gastos_cartao'      => 56120,
+            'gastos_fora_cartao' => 15150,
             'transferencias'     => 200000,
             'qtd_transferencias' => 2,
             'guardado'           => 150000,
@@ -51,12 +52,33 @@ it('filtra todos os KPIs pelo banco', function () {
         ->assertJsonPath('data.banco', 'nubank')
         ->assertJsonPath('data.gastos', 44120)
         ->assertJsonPath('data.gastos_cartao', 44120)
+        ->assertJsonPath('data.gastos_fora_cartao', 0)
         ->assertJsonPath('data.transferencias', 180000)
         ->assertJsonPath('data.qtd_transferencias', 1)
         ->assertJsonPath('data.guardado', 150000)
         ->assertJsonPath('data.faturas_pagas', 60000)
         ->assertJsonPath('data.receitas', 905000)
         ->assertJsonPath('data.saldo_total', 1662390);
+});
+
+it('soma em gastos_fora_cartao os gastos de todo meio que não é o cartão', function () {
+    $usuario = User::factory()->create();
+    $banco   = \App\Models\Banco::query()->where('slug', 'c6')->firstOrFail();
+    $gasto   = fn (string $meio, int $valor) => Lancamento::factory()->for($usuario)->create([
+        'banco_id' => $banco->id, 'cartao_id' => null, 'natureza' => 'gasto', 'meio' => $meio, 'valor' => $valor, 'data' => '2026-11-10',
+    ]);
+
+    $gasto('debito', 1000);
+    $gasto('pix', 2000);
+    $gasto('boleto', 3000);
+    $gasto('outro', -500); // estorno (sozinho no seu meio) abate
+    Lancamento::factory()->for($usuario)->create(['banco_id' => $banco->id, 'natureza' => 'receita', 'meio' => 'pix', 'valor' => 9000, 'data' => '2026-11-10']);
+
+    $resumo = $this->withToken(tokenDeUsuario($usuario))->getJson('/v1/painel/resumo?mes=2026-11')->assertOk()->json('data');
+
+    expect($resumo['gastos_fora_cartao'])->toBe(5500)
+        ->and($resumo['gastos_cartao'])->toBe(0)
+        ->and($resumo['gastos'])->toBe($resumo['gastos_cartao'] + $resumo['gastos_fora_cartao']);
 });
 
 it('usa o mês atual no fuso de São Paulo quando o mês não vem', function () {

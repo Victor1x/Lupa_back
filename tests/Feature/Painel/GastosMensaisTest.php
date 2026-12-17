@@ -143,7 +143,7 @@ it('bate com os KPIs do resumo', function () {
     $kpiPorFiltro = [
         'gastos'         => $resumo['gastos'],
         'cartao'         => $resumo['gastos_cartao'],
-        'debito'         => $resumo['gastos'] - $resumo['gastos_cartao'],
+        'debito'         => $resumo['gastos_fora_cartao'],
         'transferencias' => $resumo['transferencias'],
         'guardado'       => $resumo['guardado'],
         'faturas_pagas'  => $resumo['faturas_pagas'],
