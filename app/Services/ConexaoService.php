@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Enums\StatusConexao;
 use App\Exceptions\Domain\ConexaoNaoEncontradaException;
-use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Lancamento, User};
+use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Investimento, Lancamento, User};
 use Illuminate\Support\{Carbon, Str};
 
 final class ConexaoService
@@ -198,6 +198,9 @@ final class ConexaoService
                 ->update(['conexao_id' => null, 'pluggy_transaction_id' => null, 'fatura_prevista' => null, 'removido_no_banco' => false]);
 
             Divida::withTrashed()->where('conexao_id', $conexao->id)->update(['conexao_id' => null, 'pluggy_loan_id' => null]);
+
+            // Os investimentos ficam no Lupa, desligados (12.6, decisão 7).
+            Investimento::withTrashed()->where('conexao_id', $conexao->id)->update(['conexao_id' => null, 'pluggy_investment_id' => null]);
         }
     }
 
