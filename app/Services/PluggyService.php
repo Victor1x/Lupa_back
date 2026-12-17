@@ -140,6 +140,18 @@ final class PluggyService
     }
 
     /**
+     * Todos os investimentos do item (`GET /investments`, 12.6), página a página.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws PluggyIndisponivelException
+     */
+    public function investimentos(string $itemId): array
+    {
+        return $this->paginado('/investments', ['itemId' => $itemId]);
+    }
+
+    /**
      * Lê todas as páginas de uma lista da Pluggy (`results`, `totalPages`). 404 vira lista vazia.
      *
      * @param  array<string, string>  $filtros

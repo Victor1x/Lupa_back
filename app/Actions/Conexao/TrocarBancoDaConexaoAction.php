@@ -2,14 +2,14 @@
 
 namespace App\Actions\Conexao;
 
-use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Lancamento};
+use App\Models\{Banco, Cartao, Conexao, Conta, Divida, Fatura, Investimento, Lancamento};
 use App\Services\{CompetenciaService, ConexaoService};
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Troca o banco do Lupa de uma conexão e leva junto o que veio dela (12.7, item d):
- * contas, cartões (com faturas e números), lançamentos e dívidas.
+ * contas, cartões (com faturas e números), lançamentos, dívidas e investimentos.
  *
  * - Conta manual do mesmo tipo no banco novo é **ligada** (recebe o saldo e os ids da
  *   Pluggy), e a conta importada sai, sem duplicar.
@@ -40,6 +40,7 @@ final class TrocarBancoDaConexaoAction
 
                 Lancamento::withTrashed()->where('conexao_id', $conexao->id)->update(['banco_id' => $novo->id]);
                 Divida::withTrashed()->where('conexao_id', $conexao->id)->update(['banco_id' => $novo->id]);
+                Investimento::withTrashed()->where('conexao_id', $conexao->id)->update(['banco_id' => $novo->id]);
             }
 
             $conexao->update(['banco_id' => $novo->id]);
@@ -152,6 +153,7 @@ final class TrocarBancoDaConexaoAction
             || Cartao::query()->where('banco_id', $banco->id)->exists()
             || Lancamento::withTrashed()->where('banco_id', $banco->id)->exists()
             || Divida::withTrashed()->where('banco_id', $banco->id)->exists()
+            || Investimento::withTrashed()->where('banco_id', $banco->id)->exists()
             || Conexao::withTrashed()->where('banco_id', $banco->id)->exists();
 
         if (!$emUso) {

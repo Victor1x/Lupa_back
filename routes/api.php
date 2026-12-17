@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conexao, Conta, Divida, Lancamento, Painel, Parcelamento, Perfil, Pluggy, Usuario};
+use App\Http\Controllers\Api\V1\{Auth, Banco, Cartao, CartaoFinal, Categoria, Conexao, Conta, Divida, Investimento, Lancamento, Painel, Parcelamento, Perfil, Pluggy, Usuario};
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('v1.')->group(function () {
@@ -76,6 +76,11 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 ->name('sincronizar');
             Route::patch('{conexao}', Conexao\UpdateController::class)->whereNumber('conexao')->name('update');
             Route::delete('{conexao}', Conexao\DestroyController::class)->whereNumber('conexao')->name('destroy');
+        });
+        //======================================================================
+        Route::prefix('investimentos')->name('investimentos.')->group(function () {
+            Route::get('', Investimento\IndexController::class)->name('index');
+            Route::get('{investimento}', Investimento\ShowController::class)->whereNumber('investimento')->name('show');
         });
         //======================================================================
         Route::prefix('contas')->name('contas.')->group(function () {

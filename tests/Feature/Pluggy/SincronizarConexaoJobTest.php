@@ -41,9 +41,10 @@ it('atualiza status, erro, banco e datas a partir do item da Pluggy', function (
 
 it('com pedirSincronizacao, pede à Pluggy antes de ler o item', function () {
     pluggyFalsa([
-        'api.pluggy.ai/items/*'   => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id)),
-        'api.pluggy.ai/accounts*' => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
-        'api.pluggy.ai/loans*'    => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/items/*'      => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id)),
+        'api.pluggy.ai/accounts*'    => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/loans*'       => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/investments*' => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
     ]);
 
     rodarJob($this->conexao, pedir: true);
@@ -55,9 +56,10 @@ it('com pedirSincronizacao, pede à Pluggy antes de ler o item', function () {
 it('rotina das 03:00 com MeuPluggy: não pede sincronização, só lê e importa', function () {
     $this->conexao->update(['conector_id' => 200]);
     pluggyFalsa([
-        'api.pluggy.ai/items/*'   => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id, ['connector' => ['id' => 200, 'name' => 'MeuPluggy']])),
-        'api.pluggy.ai/accounts*' => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
-        'api.pluggy.ai/loans*'    => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/items/*'      => Http::response(itemDaPluggy($this->conexao->pluggy_item_id, $this->conexao->user_id, ['connector' => ['id' => 200, 'name' => 'MeuPluggy']])),
+        'api.pluggy.ai/accounts*'    => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/loans*'       => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
+        'api.pluggy.ai/investments*' => Http::response(['results' => [], 'page' => 1, 'totalPages' => 1]),
     ]);
 
     rodarJob($this->conexao, pedir: true);

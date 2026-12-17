@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Actions\Pluggy\{ImportarContasDaPluggyAction, ImportarDividasDaPluggyAction, ImportarFaturasDaPluggyAction, ImportarLancamentosDaPluggyAction};
+use App\Actions\Pluggy\{ImportarContasDaPluggyAction, ImportarDividasDaPluggyAction, ImportarFaturasDaPluggyAction, ImportarInvestimentosDaPluggyAction, ImportarLancamentosDaPluggyAction};
 use App\Enums\StatusConexao;
 use App\Exceptions\Domain\PluggyIndisponivelException;
 use App\Models\Conexao;
@@ -59,6 +59,7 @@ final class SincronizarConexaoJob implements ShouldQueue
         ImportarFaturasDaPluggyAction $importarFaturas,
         ImportarLancamentosDaPluggyAction $importarLancamentos,
         ImportarDividasDaPluggyAction $importarDividas,
+        ImportarInvestimentosDaPluggyAction $importarInvestimentos,
     ): void {
         $conexao = Conexao::query()->find($this->conexaoId);
 
@@ -89,6 +90,7 @@ final class SincronizarConexaoJob implements ShouldQueue
             $importarFaturas->execute($conexao);
             $importarLancamentos->execute($conexao);
             $importarDividas->execute($conexao);
+            $importarInvestimentos->execute($conexao);
 
             return;
         }
