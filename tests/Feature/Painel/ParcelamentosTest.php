@@ -193,3 +193,16 @@ it('parcelas do mês somam todas as parcelas da compra na mesma fatura (correç�
         ->assertOk()
         ->assertJsonPath('data.totais.parcelas_do_mes', 20000);
 });
+
+it('ordena do maior "falta pagar" para o menor, com a quitada no fim (correção 19)', function () {
+    compraParcelada($this->cartao, 'Pequena', 2, 5000, [1 => '2026-12-10', 2 => '2027-01-10']);          // falta 50,00
+    compraParcelada($this->cartao, 'Grande', 10, 20000, [1 => '2026-12-10', 2 => '2027-01-10']);         // falta 1.800,00
+    compraParcelada($this->cartao, 'Média', 4, 30000, [1 => '2026-11-10', 2 => '2026-12-10']);           // falta 600,00
+    compraParcelada($this->cartao, 'Empate cedo', 2, 5000, [1 => '2026-11-10', 2 => '2026-12-27']);     // falta 50,00, vence antes
+    compraParcelada($this->cartao, 'Quitada', 2, 99000, [1 => '2026-11-10', 2 => '2026-12-10']);        // falta 0
+
+    $descricoes = fn (string $url) => collect($this->withToken($this->token)->getJson($url)->assertOk()->json('data.compras'))->pluck('descricao')->all();
+
+    expect($descricoes('/v1/painel/parcelamentos'))->toBe(['Grande', 'Média', 'Empate cedo', 'Pequena'])
+        ->and($descricoes('/v1/painel/parcelamentos?mes=2026-12'))->toBe(['Grande', 'Média', 'Empate cedo', 'Pequena', 'Quitada']);
+});
