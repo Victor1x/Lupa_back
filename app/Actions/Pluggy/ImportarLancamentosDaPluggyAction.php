@@ -28,6 +28,12 @@ final class ImportarLancamentosDaPluggyAction
     /** Namespace dos uuids das compras parceladas importadas (uuid v5, determinístico). */
     private const string NAMESPACE_PARCELAMENTO = '6f1c9a52-3b0e-4d7e-9f1a-7c2b8e5d4a10';
 
+    /**
+     * Quantos caracteres da descrição entram no uuid da compra parcelada. A Pluggy corta em 17
+     * a descrição das parcelas futuras (`PENDING`) e manda completa nas que já caíram (correção 18).
+     */
+    private const int TAMANHO_DESCRICAO_PARCELAMENTO = 17;
+
     /** @var array<string, int> slug → id */
     private array $categorias = [];
 
@@ -134,7 +140,9 @@ final class ImportarLancamentosDaPluggyAction
                 $lancamento->restore();
             }
 
-            $lancamento->fill([...$doBanco, 'removido_no_banco' => false])->save();
+            // A compra parcelada também é recalculada (correção 18): a releitura junta as parcelas
+            // que tinham ficado em outro uuid. A descrição não muda (pode ter sido editada à mão).
+            $lancamento->fill([...$doBanco, ...$this->parcelas($cartao, $transacao, $credito), 'removido_no_banco' => false])->save();
 
             return 'atualizados';
         }
@@ -191,7 +199,7 @@ final class ImportarLancamentosDaPluggyAction
 
     /**
      * Compra parcelada: parcela N de M, e o mesmo uuid para todas as parcelas da compra
-     * (cartão + data da compra + descrição sem o "N/M" + total de parcelas).
+     * (cartão + data da compra + os 17 primeiros caracteres da descrição sem o "N/M" + total de parcelas).
      *
      * @param  array<string, mixed>  $transacao
      * @param  array<array-key, mixed>  $credito
@@ -208,6 +216,7 @@ final class ImportarLancamentosDaPluggyAction
 
         $compra    = $this->texto($credito['purchaseDate'] ?? null) ?: $this->data($transacao)->toDateString();
         $descricao = mb_strtolower(trim((string) preg_replace('/\s*\d{1,2}\s*\/\s*\d{1,2}\s*$/', '', $this->texto($transacao['description'] ?? null))));
+        $descricao = trim(mb_substr($descricao, 0, self::TAMANHO_DESCRICAO_PARCELAMENTO));
         $nome      = implode('|', [$cartao->id, substr($compra, 0, 10), $descricao, $total]);
 
         return [
