@@ -90,6 +90,36 @@ it('lê 12 meses na primeira importação e 60 dias nas seguintes', function () 
     Http::assertSent(fn (Request $r) => str_contains($r->url(), 'v2/transactions') && $r['dateFrom'] === '2026-10-16');
 });
 
+it('a releitura junta a parcela que tinha ficado em outra compra (correção 18)', function () {
+    $compra   = ['purchaseDate' => '2026-09-11T22:58:09.000Z', 'totalInstallments' => 15];
+    $id       = (string) Str::uuid();
+    $caiu     = transacaoDaPluggy(['description' => 'MERCADOLIVRE*MERCADOLIVRE', 'amount' => 370.38, 'date' => '2026-11-12T00:00:00.000Z', 'creditCardMetadata' => [...$compra, 'installmentNumber' => 3]]);
+    $pendente = transacaoDaPluggy(['id' => $id, 'description' => 'MERCADOLIVRE*MERC', 'amount' => 370.38, 'date' => '2027-01-09T00:00:00.000Z', 'creditCardMetadata' => [...$compra, 'installmentNumber' => 5], 'status' => 'PENDING']);
+    transacoesPorConta([$this->cartao->pluggy_account_id => [$caiu, $pendente]]);
+    importarLancamentos($this->conexao);
+    // Simula o que ficou gravado com o uuid antigo (descrição inteira no uuid): outra compra.
+    Lancamento::query()->where('pluggy_transaction_id', $id)->update(['parcelamento' => (string) Str::uuid()]);
+    expect(Lancamento::query()->distinct()->count('parcelamento'))->toBe(2);
+
+    importarLancamentos($this->conexao);
+
+    expect(Lancamento::query()->distinct()->count('parcelamento'))->toBe(1)
+        ->and(Lancamento::query()->where('pluggy_transaction_id', $id)->sole())->parcela->toBe(5)->parcelas->toBe(15);
+});
+
+it('depois da migration da correção 18, a próxima importação relê os 12 meses', function () {
+    transacoesPorConta([]);
+    importarLancamentos($this->conexao);
+    expect($this->conexao->fresh()->lancamentos_importados_em)->not->toBeNull();
+
+    (require database_path('migrations/2026_12_18_013726_reler_lancamentos_da_pluggy.php'))->up();
+
+    expect($this->conexao->fresh()->lancamentos_importados_em)->toBeNull();
+    importarLancamentos($this->conexao);
+    Http::assertSent(fn (Request $r) => str_contains($r->url(), 'v2/transactions') && $r['dateFrom'] === '2025-12-15');
+    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'v2/transactions') && $r['dateFrom'] === '2026-10-16');
+});
+
 it('segue o cursor da Pluggy até o fim', function () {
     $conta = $this->conta->pluggy_account_id;
     pluggyFalsa(['api.pluggy.ai/v2/transactions*' => fn (Request $r) => match (true) {
@@ -173,6 +203,43 @@ it('parcelas da mesma compra ficam no mesmo parcelamento', function () {
         ->and($x->pluck('parcelas')->unique()->all())->toBe([3])
         ->and($x->pluck('parcelamento')->unique())->toHaveCount(1)
         ->and(Lancamento::query()->where('descricao', 'Loja Y 1/2')->value('parcelamento'))->not->toBe($x->first()->parcelamento);
+});
+
+it('junta a parcela futura de descrição cortada com as que já caíram (correção 18)', function () {
+    // Como a Pluggy manda: a mesma purchaseDate; a parcela futura (PENDING) vem cortada em 17 caracteres.
+    $compra = ['purchaseDate' => '2026-09-11T22:58:09.000Z', 'totalInstallments' => 15];
+    transacoesPorConta([$this->cartao->pluggy_account_id => [
+        transacaoDaPluggy(['description' => 'MERCADOLIVRE*MERCADOLIVRE', 'amount' => 370.38, 'date' => '2026-11-12T00:00:00.000Z', 'creditCardMetadata' => [...$compra, 'installmentNumber' => 3]]),
+        transacaoDaPluggy(['description' => 'MERCADOLIVRE*MERCADOLIVRE', 'amount' => 370.38, 'date' => '2026-12-12T00:00:00.000Z', 'creditCardMetadata' => [...$compra, 'installmentNumber' => 4]]),
+        transacaoDaPluggy(['description' => 'MERCADOLIVRE*MERC', 'amount' => 370.38, 'date' => '2027-01-09T00:00:00.000Z', 'creditCardMetadata' => [...$compra, 'installmentNumber' => 5], 'status' => 'PENDING']),
+        // Mesma descrição, outra compra (outra data) e outro total: continuam separadas.
+        transacaoDaPluggy(['description' => 'MERCADOLIVRE*MERC', 'amount' => 50.0, 'date' => '2027-01-09T00:00:00.000Z', 'creditCardMetadata' => ['purchaseDate' => '2026-10-02T10:00:00.000Z', 'totalInstallments' => 15, 'installmentNumber' => 4], 'status' => 'PENDING']),
+        transacaoDaPluggy(['description' => 'MERCADOLIVRE*MERCADOLIVRE', 'amount' => 80.0, 'date' => '2026-12-12T00:00:00.000Z', 'creditCardMetadata' => ['purchaseDate' => '2026-09-11T22:58:09.000Z', 'totalInstallments' => 10, 'installmentNumber' => 4]]),
+    ]]);
+
+    importarLancamentos($this->conexao);
+
+    $porValor = Lancamento::query()->get()->groupBy('valor')->map(fn ($parcelas) => $parcelas->pluck('parcelamento')->unique()->values()->all());
+    expect($porValor[37038])->toHaveCount(1)
+        ->and($porValor[5000])->toHaveCount(1)->and($porValor[5000][0])->not->toBe($porValor[37038][0])
+        ->and($porValor[8000])->toHaveCount(1)->and($porValor[8000][0])->not->toBe($porValor[37038][0]);
+});
+
+it('a parcela continua na mesma compra quando deixa de ser futura (correção 18)', function () {
+    $compra   = ['purchaseDate' => '2026-09-11T22:58:09.000Z', 'totalInstallments' => 15, 'installmentNumber' => 4];
+    $id       = (string) Str::uuid();
+    $pendente = transacaoDaPluggy(['id' => $id, 'description' => 'MERCADOLIVRE*MERC', 'amount' => 370.38, 'date' => '2026-12-09T00:00:00.000Z', 'creditCardMetadata' => $compra, 'status' => 'PENDING']);
+    transacoesPorConta([$this->cartao->pluggy_account_id => [$pendente]]);
+    importarLancamentos($this->conexao);
+    $antes = Lancamento::query()->sole()->parcelamento;
+
+    transacoesPorConta([$this->cartao->pluggy_account_id => [
+        transacaoDaPluggy(['id' => $id, 'description' => 'MERCADOLIVRE*MERCADOLIVRE', 'amount' => 370.38, 'date' => '2026-12-12T00:00:00.000Z', 'creditCardMetadata' => $compra]),
+    ]]);
+    importarLancamentos($this->conexao);
+
+    // A descrição fica a da primeira importação (pode ter sido editada à mão); a compra é a mesma.
+    expect(Lancamento::query()->sole())->parcelamento->toBe($antes)->descricao->toBe('MERCADOLIVRE*MERC')->data->toDateString()->toBe('2026-12-12');
 });
 
 it('usa o mês previsto da fatura que o banco manda', function () {
