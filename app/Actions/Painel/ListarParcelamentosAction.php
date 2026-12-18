@@ -97,8 +97,10 @@ final class ListarParcelamentosAction
             ];
         }
 
-        // Pela próxima parcela; a quitada (sem próxima) vai para o fim.
-        usort($lista, fn (array $a, array $b): int => [$a['proxima_data'] ?? '9999-12-31', $a['descricao']] <=> [$b['proxima_data'] ?? '9999-12-31', $b['descricao']]);
+        // Do maior "falta pagar" para o menor (a quitada, com zero, vai para o fim); empate pela
+        // próxima parcela e pela descrição (correção 19).
+        usort($lista, fn (array $a, array $b): int => [$b['valor_restante'], $a['proxima_data'] ?? '9999-12-31', $a['descricao']]
+            <=> [$a['valor_restante'], $b['proxima_data'] ?? '9999-12-31', $b['descricao']]);
 
         return new ParcelamentosData(
             banco: $filtro->bancoSlug,
