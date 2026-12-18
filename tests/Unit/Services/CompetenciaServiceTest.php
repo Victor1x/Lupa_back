@@ -1,8 +1,9 @@
 <?php
 
-use App\Models\{Cartao, Lancamento};
+use App\Models\{Cartao, Fatura, Lancamento};
 use App\Services\CompetenciaService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 function competencia(string $data, ?int $diaFechamento): string
 {
@@ -87,5 +88,48 @@ describe('recálculo ao mudar o fechamento', function () {
         app(CompetenciaService::class)->recalcularDoCartao($this->cartao);
 
         expect($compra->fresh()?->competencia)->toBe('2026-12');
+    });
+});
+
+describe('pelas faturas importadas (correção 19)', function () {
+    beforeEach(function () {
+        // O cadastro diz dia 12; as faturas reais fecharam em 14/10, 14/11 e 12/12.
+        $this->cartao = Cartao::factory()->fechaNoDia(12)->create();
+
+        foreach (['2026-10' => '2026-10-14', '2026-11' => '2026-11-14', '2026-12' => '2026-12-12'] as $competencia => $fechamento) {
+            Fatura::factory()->create(['cartao_id' => $this->cartao->id, 'competencia' => $competencia, 'fechamento' => $fechamento]);
+        }
+    });
+
+    it('usa o período da fatura real, e não o dia do cadastro', function (string $data, string $esperado) {
+        expect(app(CompetenciaService::class)->calcular(Carbon::parse($data), $this->cartao))->toBe($esperado);
+    })->with([
+        'entre dois fechamentos reais (cadastro diria dez)' => ['2026-11-13', '2026-11'],
+        'no dia do fechamento real vai para a seguinte'     => ['2026-11-14', '2026-12'],
+        'dia seguinte ao fechamento'                        => ['2026-11-15', '2026-12'],
+        'antes da 1ª fatura, dentro do mês dela'            => ['2026-10-01', '2026-10'],
+        'antes do período da 1ª fatura: cadastro'           => ['2026-09-05', '2026-09'],
+        'no fechamento da última: seguinte'                 => ['2026-12-12', '2027-01'],
+        'depois da última fatura: cadastro'                 => ['2027-01-20', '2027-02'],
+    ]);
+
+    it('o mês que o banco prevê fica gravado, mas não define a competência', function () {
+        $compra = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-11-13', 'fatura_prevista' => '2026-10']);
+
+        expect($compra->fresh())->competencia->toBe('2026-11')->fatura_prevista->toBe('2026-10');
+    });
+
+    it('a migration recalcula as competências já gravadas', function () {
+        $compra    = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-11-13']);
+        $apagada   = Lancamento::factory()->noCartao($this->cartao)->create(['data' => '2026-11-14']);
+        $semCartao = Lancamento::factory()->create(['data' => '2026-11-13']);
+        $apagada->delete();
+        DB::table('lancamentos')->update(['competencia' => '2020-01']);
+
+        (require database_path('migrations/2026_12_18_020355_recalcular_competencia_do_cartao.php'))->up();
+
+        expect($compra->fresh()->competencia)->toBe('2026-11')
+            ->and(Lancamento::withTrashed()->find($apagada->id)->competencia)->toBe('2026-12')
+            ->and($semCartao->fresh()->competencia)->toBe('2020-01');
     });
 });
