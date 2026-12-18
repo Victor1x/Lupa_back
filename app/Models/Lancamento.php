@@ -101,10 +101,9 @@ class Lancamento extends Model
                 $lancamento->unsetRelation('cartao');
             }
 
-            // O mês da fatura que o banco prevê vale mais que o calculado (12.3): o Open
-            // Finance não manda o dia de fechamento do cartão.
-            $lancamento->competencia = $lancamento->fatura_prevista
-                ?? app(CompetenciaService::class)->calcular($lancamento->data, $lancamento->cartao);
+            // Pelas faturas importadas do banco (correção 19). O mês que o banco prevê
+            // (`fatura_prevista`) fica gravado, mas não define: cada banco o usa de um jeito.
+            $lancamento->competencia = app(CompetenciaService::class)->calcular($lancamento->data, $lancamento->cartao);
         });
     }
 

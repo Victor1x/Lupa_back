@@ -242,7 +242,7 @@ it('a parcela continua na mesma compra quando deixa de ser futura (correção 18
     expect(Lancamento::query()->sole())->parcelamento->toBe($antes)->descricao->toBe('MERCADOLIVRE*MERC')->data->toDateString()->toBe('2026-12-12');
 });
 
-it('usa o mês previsto da fatura que o banco manda', function () {
+it('grava o mês previsto da fatura que o banco manda, sem usá-lo na competência (correção 19)', function () {
     transacoesPorConta([$this->cartao->pluggy_account_id => [
         transacaoDaPluggy(['description' => 'Com previsão', 'date' => '2026-12-10T00:00:00.000Z', 'creditCardMetadata' => ['billForecastDate' => '2027-02']]),
         transacaoDaPluggy(['description' => 'Sem previsão', 'date' => '2026-12-10T00:00:00.000Z']),
@@ -250,7 +250,7 @@ it('usa o mês previsto da fatura que o banco manda', function () {
 
     importarLancamentos($this->conexao);
 
-    expect(Lancamento::query()->where('descricao', 'Com previsão')->value('competencia'))->toBe('2027-02')
+    expect(Lancamento::query()->where('descricao', 'Com previsão')->sole())->competencia->toBe('2027-01')->fatura_prevista->toBe('2027-02')
         ->and(Lancamento::query()->where('descricao', 'Sem previsão')->value('competencia'))->toBe('2027-01');
 });
 
@@ -340,8 +340,9 @@ it('desconectar mantém os lançamentos, desligados da Pluggy', function () {
 
 it('os lançamentos importados entram no painel', function () {
     transacoesPorConta([
-        $this->conta->pluggy_account_id  => [transacaoDaPluggy(['amount' => -75.5])],
-        $this->cartao->pluggy_account_id => [transacaoDaPluggy(['amount' => 120.0, 'creditCardMetadata' => ['billForecastDate' => '2026-12']])],
+        $this->conta->pluggy_account_id => [transacaoDaPluggy(['amount' => -75.5])],
+        // Cartão fecha dia 3: a compra do dia 2 é da fatura de dezembro.
+        $this->cartao->pluggy_account_id => [transacaoDaPluggy(['amount' => 120.0, 'date' => '2026-12-02T00:00:00.000Z'])],
     ]);
     importarLancamentos($this->conexao);
 

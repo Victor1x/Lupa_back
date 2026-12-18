@@ -112,6 +112,23 @@ it('os dias do cartão passam a ser os da fatura mais recente e o mês das compr
         ->and($compra->fresh()->competencia)->toBe('2026-12');
 });
 
+it('fatura importada recalcula as compras do período dela, mesmo antigas (correção 19)', function () {
+    $this->cartao->update(['dia_fechamento' => 3]);
+    // Pelo cadastro (dia 3), 04/10 é da fatura de novembro; a fatura real fechou em 05/10.
+    $compra = Lancamento::factory()->for($this->usuario)->noCartao($this->cartao)->create(['data' => '2026-10-04']);
+    expect($compra->competencia)->toBe('2026-11');
+
+    faturasFalsas([
+        faturaDaPluggy(['billClosingDate' => '2026-10-05T00:00:00.000Z', 'dueDate' => '2026-10-12T00:00:00.000Z']),
+        faturaDaPluggy(['billClosingDate' => '2026-11-03T00:00:00.000Z', 'dueDate' => '2026-11-12T00:00:00.000Z']),
+        faturaDaPluggy(),
+    ]);
+
+    expect(importarFaturas($this->conexao)['recalculados'])->toBe(1)
+        ->and($this->cartao->fresh()->dia_fechamento)->toBe(3)
+        ->and($compra->fresh()->competencia)->toBe('2026-10');
+});
+
 it('a fatura que sumiu da Pluggy é mantida', function () {
     Fatura::factory()->for($this->cartao)->create(['competencia' => '2026-10']);
     faturasFalsas([]);

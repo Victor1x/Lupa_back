@@ -183,3 +183,13 @@ it('ignora compras de outro usuário, gastos à vista e lançamentos que não s�
             'compras' => [],
         ]]);
 });
+
+it('parcelas do mês somam todas as parcelas da compra na mesma fatura (correção 19)', function () {
+    // Fecha dia 28: as parcelas de 01/12 e 27/12 caem as duas na fatura de dezembro.
+    compraParcelada($this->cartao, 'Duas na fatura', 4, 10000, [1 => '2026-11-01', 2 => '2026-12-01', 3 => '2026-12-27', 4 => '2027-01-27']);
+
+    $this->withToken(tokenDeUsuario($this->user))
+        ->getJson('/v1/painel/parcelamentos')
+        ->assertOk()
+        ->assertJsonPath('data.totais.parcelas_do_mes', 20000);
+});

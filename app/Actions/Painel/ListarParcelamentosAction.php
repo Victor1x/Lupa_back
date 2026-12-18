@@ -227,7 +227,8 @@ final class ListarParcelamentosAction
     }
 
     /**
-     * Soma das parcelas de todas as compras (inclusive as quitadas) na fatura do mês.
+     * Soma das parcelas de todas as compras (inclusive as quitadas) na fatura do mês: todas as
+     * parcelas da compra que caem nela, não só a primeira (correção 19).
      *
      * @param list<Compra> $compras
      */
@@ -236,7 +237,9 @@ final class ListarParcelamentosAction
         $soma = 0;
 
         foreach ($compras as $compra) {
-            $soma += $this->parcelaDoMes($compra['historico'], $mes)['valor'] ?? 0;
+            foreach ($compra['historico'] as $parcela) {
+                $soma += $parcela['mes_fatura'] === $mes ? $parcela['valor'] : 0;
+            }
         }
 
         return $soma;

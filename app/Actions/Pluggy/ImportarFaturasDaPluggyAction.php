@@ -56,6 +56,7 @@ final class ImportarFaturasDaPluggyAction
     private function importarDoCartao(Cartao $cartao, array $faturas): array
     {
         $gravadas = 0;
+        $desde    = null;
 
         foreach ($faturas as $fatura) {
             $id         = Str::lower($this->texto($fatura['id'] ?? null));
@@ -79,10 +80,11 @@ final class ImportarFaturasDaPluggyAction
                     continue;
                 }
 
+                $desde = $this->menorInicio($desde, $outraDoMes->fechamento?->toDateString());
                 $outraDoMes->delete();
             }
 
-            Fatura::query()->updateOrCreate(['pluggy_bill_id' => $id], [
+            $gravada = Fatura::query()->updateOrCreate(['pluggy_bill_id' => $id], [
                 'cartao_id'   => $cartao->id,
                 'competencia' => $competencia,
                 'fechamento'  => $fechamento?->toDateString(),
@@ -93,21 +95,41 @@ final class ImportarFaturasDaPluggyAction
                 'pago'        => $this->soma($fatura['payments'] ?? null),
             ]);
             $gravadas++;
+
+            if ($gravada->wasRecentlyCreated || $gravada->wasChanged('fechamento')) {
+                $desde = $this->menorInicio($desde, $fechamento?->toDateString());
+            }
         }
 
-        return ['faturas' => $gravadas, 'recalculados' => $this->ajustarDias($cartao)];
+        return ['faturas' => $gravadas, 'recalculados' => $this->ajustarDias($cartao, $desde)];
+    }
+
+    /**
+     * A fatura nova (ou com outro fechamento) muda o mês das compras do período dela e da
+     * seguinte: o recálculo começa dois meses antes do fechamento (correção 19).
+     */
+    private function menorInicio(?string $atual, ?string $fechamento): ?string
+    {
+        if ($fechamento === null) {
+            return $atual;
+        }
+
+        $inicio = CarbonImmutable::parse($fechamento)->subMonthsNoOverflow(2)->toDateString();
+
+        return $atual === null ? $inicio : min($atual, $inicio);
     }
 
     /**
      * Dias do cartão pela fatura mais recente: fechamento (quando o banco manda) e vencimento.
-     * Devolve quantos lançamentos mudaram de mês.
+     * Recalcula as compras a partir de `$desde` (faturas novas) ou do mês anterior (outro dia de
+     * fechamento). Devolve quantos lançamentos mudaram de mês.
      */
-    private function ajustarDias(Cartao $cartao): int
+    private function ajustarDias(Cartao $cartao, ?string $desde): int
     {
         $ultima = Fatura::query()->where('cartao_id', $cartao->id)->orderByDesc('vencimento')->first();
 
         if ($ultima === null) {
-            return 0;
+            return $desde === null ? 0 : $this->competencias->recalcularDesde($cartao, $desde);
         }
 
         $fechamento = $ultima->fechamento?->day;
@@ -126,7 +148,9 @@ final class ImportarFaturasDaPluggyAction
         $mudouFechamento = $cartao->isDirty('dia_fechamento');
         $cartao->save();
 
-        return $mudouFechamento ? $this->competencias->recalcularDoCartao($cartao) : 0;
+        $inicios = array_filter([$desde, $mudouFechamento ? $this->competencias->inicioDoRecalculo() : null]);
+
+        return $inicios === [] ? 0 : $this->competencias->recalcularDesde($cartao, min($inicios));
     }
 
     /**
