@@ -108,6 +108,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 Route::get('categorias', Painel\CategoriasController::class)->name('categorias');
                 Route::get('cartoes', Painel\CartoesController::class)->name('cartoes');
                 Route::get('quanto-devo', Painel\QuantoDevoController::class)->name('quanto-devo');
+                Route::get('parcelamentos', Painel\ParcelamentosController::class)->name('parcelamentos');
             });
     });
 
