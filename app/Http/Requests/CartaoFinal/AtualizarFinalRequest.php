@@ -3,9 +3,10 @@
 namespace App\Http\Requests\CartaoFinal;
 
 use App\DTOs\Cartao\CartaoFinalData;
-use App\Models\{Cartao, CartaoFinal, User};
+use App\Models\{Cartao, CartaoFinal, Categoria, User};
 use App\Services\CartaoService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /** Muda o apelido e/ou se o número é virtual. Os 4 dígitos não mudam. */
 final class AtualizarFinalRequest extends FormRequest
@@ -34,9 +35,10 @@ final class AtualizarFinalRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'final'   => ['prohibited'],
-            'virtual' => ['sometimes', 'boolean'],
-            'apelido' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'final'     => ['prohibited'],
+            'virtual'   => ['sometimes', 'boolean'],
+            'apelido'   => ['sometimes', 'nullable', 'string', 'max:40'],
+            'categoria' => ['sometimes', 'nullable', 'string', Rule::exists('categorias', 'slug')],
         ];
     }
 
@@ -45,6 +47,7 @@ final class AtualizarFinalRequest extends FormRequest
     {
         return [
             'final.prohibited' => 'Os 4 dígitos não mudam: apague e cadastre outro número.',
+            'categoria.exists' => 'Essa categoria não existe.',
         ];
     }
 
@@ -65,6 +68,8 @@ final class AtualizarFinalRequest extends FormRequest
             virtual: $this->has('virtual') ? $this->boolean('virtual') : null,
             apelido: $this->filled('apelido') ? $this->string('apelido')->toString() : null,
             apelidoEnviado: $this->has('apelido'),
+            categoriaId: $this->filled('categoria') ? Categoria::query()->where('slug', $this->string('categoria')->toString())->value('id') : null,
+            categoriaEnviada: $this->has('categoria'),
         );
     }
 }

@@ -2,7 +2,7 @@
 
 use App\Actions\Pluggy\ImportarLancamentosDaPluggyAction;
 use App\Enums\{Meio, Natureza, TipoConta};
-use App\Models\{Banco, Cartao, CartaoFinal, Conexao, Conta, Lancamento, User};
+use App\Models\{Banco, Cartao, CartaoFinal, Categoria, Conexao, Conta, Lancamento, User};
 use App\Services\ConexaoService;
 use Database\Seeders\CategoriaSeeder;
 use Illuminate\Http\Client\Request;
@@ -185,6 +185,20 @@ it('compra no cartão liga o cartão e o número; número novo vira virtual', fu
     $streaming = Lancamento::query()->where('descricao', 'Streaming')->sole();
     expect($padaria)->cartao_id->toBe($this->cartao->id)->cartao_final_id->toBe($fisico->id)->meio->toBe(Meio::Cartao)
         ->and($streaming->cartaoFinal)->final->toBe('4321')->virtual->toBeTrue();
+});
+
+it('gasto novo de um número com categoria entra nela; o resto segue a Pluggy (20)', function () {
+    $transporte = Categoria::query()->where('slug', 'transporte')->firstOrFail();
+    CartaoFinal::factory()->for($this->cartao)->virtual('Uber')->create(['final' => '8078', 'categoria_id' => $transporte->id]);
+    transacoesPorConta([$this->cartao->pluggy_account_id => [
+        transacaoDaPluggy(['description' => 'Corrida', 'amount' => 30.0, 'creditCardMetadata' => ['cardNumber' => '**** 8078']]),
+        transacaoDaPluggy(['description' => 'Mercado', 'amount' => 50.0, 'creditCardMetadata' => ['cardNumber' => '**** 4321']]),
+    ]]);
+
+    importarLancamentos($this->conexao);
+
+    expect(Lancamento::query()->where('descricao', 'Corrida')->value('categoria_id'))->toBe($transporte->id)
+        ->and(Lancamento::query()->where('descricao', 'Mercado')->value('categoria_id'))->toBe(Categoria::query()->where('slug', 'mercado')->value('id'));
 });
 
 it('parcelas da mesma compra ficam no mesmo parcelamento', function () {

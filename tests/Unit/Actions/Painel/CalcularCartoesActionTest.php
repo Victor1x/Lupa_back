@@ -31,19 +31,20 @@ it('soma a fatura de todos os números e das compras sem número', function () {
 
     expect($card['fatura'])->toBe(1500)
         ->and($card['sem_final'])->toBe(200)
+        ->and($card['final_principal'])->toBe('1111')
         ->and($card['finais'])->toBe([
-            ['final' => '1111', 'virtual' => false, 'apelido' => null, 'valor' => 1000],
-            ['final' => '2222', 'virtual' => true, 'apelido' => 'Uber', 'valor' => 300],
+            ['id' => $fisico->id, 'final' => '1111', 'virtual' => false, 'apelido' => null, 'categoria' => null, 'valor' => 1000, 'percentual_da_fatura' => 66.7],
+            ['id' => $virtual->id, 'final' => '2222', 'virtual' => true, 'apelido' => 'Uber', 'categoria' => null, 'valor' => 300, 'percentual_da_fatura' => 20.0],
         ]);
 });
 
-it('mostra o número sem compra no mês com valor zero', function () {
+it('deixa fora o número sem compra no mês (decisão 1 da 20)', function () {
     $usado = CartaoFinal::factory()->for($this->cartao)->create(['final' => '1111']);
     CartaoFinal::factory()->for($this->cartao)->create(['final' => '9999']);
     Lancamento::factory()->comFinal($usado)->create(['valor' => 1000, 'data' => '2026-12-05']);
 
     expect(array_column(calcularCartoes($this->usuario)->cartoes[0]['finais'], 'valor', 'final'))
-        ->toBe(['1111' => 1000, '9999' => 0]);
+        ->toBe(['1111' => 1000]);
 });
 
 it('ignora o que não é compra no cartão', function () {
@@ -122,7 +123,7 @@ it('arredonda o uso do limite com uma casa', function () {
     expect(calcularCartoes($this->usuario)->cartoes[0]['uso_limite'])->toBe(0.3);
 });
 
-it('ordena os cartões pelo banco e pelo nome, e os números com o físico primeiro', function () {
+it('ordena os cartões pelo banco e pelo nome, e os números do maior gasto para o menor', function () {
     $c6 = Banco::factory()->create(['nome' => 'C6 Bank', 'slug' => 'c6']);
     $b  = Cartao::factory()->fechaNoDia(28)->for($this->usuario)->for($this->banco)->create(['nome' => 'B']);
     $a  = Cartao::factory()->fechaNoDia(28)->for($this->usuario)->for($this->banco)->create(['nome' => 'A']);
@@ -132,14 +133,16 @@ it('ordena os cartões pelo banco e pelo nome, e os números com o físico prime
         Lancamento::factory()->noCartao($cartao)->create(['valor' => 100, 'data' => '2026-12-05']);
     }
 
-    CartaoFinal::factory()->for($a)->virtual()->create(['final' => '0001']);
-    CartaoFinal::factory()->for($a)->create(['final' => '9999']);
-    CartaoFinal::factory()->for($a)->virtual()->create(['final' => '0002']);
+    foreach ([['0001', 300, true], ['9999', 100, false], ['0002', 500, true]] as [$final, $valor, $virtual]) {
+        $numero = CartaoFinal::factory()->for($a)->create(['final' => $final, 'virtual' => $virtual]);
+        Lancamento::factory()->noCartao($a)->comFinal($numero)->create(['valor' => $valor, 'data' => '2026-12-05']);
+    }
 
     $cartoes = calcularCartoes($this->usuario)->cartoes;
 
     expect(array_column($cartoes, 'nome'))->toBe(['Z', 'A', 'B'])
-        ->and(array_column($cartoes[1]['finais'], 'final'))->toBe(['9999', '0001', '0002']);
+        ->and(array_column($cartoes[1]['finais'], 'final'))->toBe(['0002', '0001', '9999'])
+        ->and($cartoes[1]['final_principal'])->toBe('9999');
 });
 
 it('usa a competência e não a data', function () {

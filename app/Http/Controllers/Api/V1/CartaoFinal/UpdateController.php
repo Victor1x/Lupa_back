@@ -10,11 +10,12 @@ use App\Services\CartaoService;
 
 final class UpdateController extends Controller
 {
-    /** Responde o cartão inteiro, com o número atualizado. */
+    /** Responde o cartão inteiro, com o número atualizado, e quantos gastos mudaram de categoria. */
     public function __invoke(AtualizarFinalRequest $request, AtualizarFinalAction $action, CartaoService $cartoes): CartaoResource
     {
-        $action->execute($request->final(), $request->dados());
+        $recategorizados = $action->execute($request->final(), $request->dados());
 
-        return new CartaoResource($cartoes->paraResposta($request->cartao()));
+        return (new CartaoResource($cartoes->paraResposta($request->cartao())))
+            ->additional(['meta' => ['recategorizados' => $recategorizados]]);
     }
 }
