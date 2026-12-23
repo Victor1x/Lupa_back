@@ -4,7 +4,7 @@ namespace App\Actions\Pluggy;
 
 use App\Enums\Natureza;
 use App\Exceptions\Domain\PluggyIndisponivelException;
-use App\Models\{Cartao, Categoria, Conexao, Conta, Fatura, Lancamento};
+use App\Models\{Cartao, CartaoFinal, Categoria, Conexao, Conta, Fatura, Lancamento};
 use App\Services\{ClassificarTransacaoService, FaturaService, PluggyService};
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\{Builder, Model};
@@ -155,6 +155,14 @@ final class ImportarLancamentosDaPluggyAction
             return 'ligados';
         }
 
+        $numero    = $cartao === null ? null : $this->numeroDoCartao($cartao, $credito['cardNumber'] ?? null);
+        $categoria = $classificada['categoria'] === null ? null : ($this->categorias[$classificada['categoria']] ?? null);
+
+        // Gasto de um número com categoria entra nela (20); os outros, na que a Pluggy indicou.
+        if ($classificada['natureza'] === Natureza::Gasto && $numero?->categoria_id !== null) {
+            $categoria = $numero->categoria_id;
+        }
+
         $lancamento = new Lancamento([
             ...$doBanco,
             'user_id'               => $conexao->user_id,
@@ -164,9 +172,9 @@ final class ImportarLancamentosDaPluggyAction
             'natureza'              => $classificada['natureza'],
             'meio'                  => $classificada['meio'],
             'descricao'             => Str::limit(trim($this->texto($transacao['description'] ?? null)) ?: 'Lançamento do banco', 150, ''),
-            'categoria_id'          => $classificada['categoria'] === null ? null : ($this->categorias[$classificada['categoria']] ?? null),
+            'categoria_id'          => $categoria,
             'cartao_id'             => $cartao?->id,
-            'cartao_final_id'       => $cartao === null ? null : $this->numeroDoCartao($cartao, $credito['cardNumber'] ?? null),
+            'cartao_final_id'       => $numero?->id,
             ...$this->parcelas($cartao, $transacao, $credito),
             ...$classificada['natureza'] === Natureza::PagamentoFatura ? $this->faturaPaga($conexao, $data) : [],
         ]);
@@ -227,7 +235,7 @@ final class ImportarLancamentosDaPluggyAction
     }
 
     /** Número do cartão usado (4 últimos dígitos); número novo vira número virtual do cartão. */
-    private function numeroDoCartao(Cartao $cartao, mixed $numero): ?int
+    private function numeroDoCartao(Cartao $cartao, mixed $numero): ?CartaoFinal
     {
         $digitos = (string) preg_replace('/\D/', '', $this->texto($numero));
 
@@ -235,9 +243,7 @@ final class ImportarLancamentosDaPluggyAction
             return null;
         }
 
-        $final = $cartao->finais()->firstOrCreate(['final' => substr($digitos, -4)], ['virtual' => true]);
-
-        return $final->id;
+        return $cartao->finais()->firstOrCreate(['final' => substr($digitos, -4)], ['virtual' => true]);
     }
 
     /**
