@@ -31,8 +31,8 @@ it('mostra o cartão com os números em ordem', function () {
             'conexao_id'     => null,
             'dias_do_banco'  => ['fechamento' => false, 'vencimento' => false],
             'finais'         => [
-                ['id' => $fisico->id, 'final' => '4821', 'virtual' => false, 'apelido' => null],
-                ['id' => $virtual->id, 'final' => '5678', 'virtual' => true, 'apelido' => 'Uber'],
+                ['id' => $fisico->id, 'final' => '4821', 'virtual' => false, 'apelido' => null, 'categoria' => null],
+                ['id' => $virtual->id, 'final' => '5678', 'virtual' => true, 'apelido' => 'Uber', 'categoria' => null],
             ],
         ]]);
 });

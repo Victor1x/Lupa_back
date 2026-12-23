@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Cartao, Lancamento, User};
+use App\Models\{Cartao, CartaoFinal, Categoria, Lancamento, User};
 use Database\Seeders\{AdminSeeder, DemoSeeder};
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +22,8 @@ it('bloqueia sem autenticação', function () {
 });
 
 it('devolve os cartões com compra no mês', function () {
+    $numero = CartaoFinal::query()->pluck('id', 'final');
+
     $this->withToken($this->token)
         ->getJson('/v1/painel/cartoes?mes=2026-12')
         ->assertOk()
@@ -31,23 +33,30 @@ it('devolve os cartões com compra no mês', function () {
             'total_faturas' => 56120,
             'cartoes'       => [
                 [
-                    'id'        => $this->ids['c6'], 'nome' => 'C6 Carbon', 'banco' => 'c6',
+                    'id'        => $this->ids['c6'], 'nome' => 'C6 Carbon', 'banco' => 'c6', 'final_principal' => '7310',
                     'limite'    => 1200000, 'dia_fechamento' => 15, 'dia_vencimento' => 20,
                     'fatura'    => 12000, 'em_aberto' => 12000, 'disponivel' => 1188000, 'uso_limite' => 1.0,
                     'sem_final' => 0, 'sem_final_quantidade' => 0, 'aviso' => null,
                     'finais'    => [
-                        ['final' => '7310', 'virtual' => false, 'apelido' => null, 'valor' => 12000],
+                        ['id' => $numero['7310'], 'final' => '7310', 'virtual' => false, 'apelido' => null, 'categoria' => null, 'valor' => 12000, 'percentual_da_fatura' => 100.0],
+                    ],
+                    'fatias' => [
+                        ['tipo' => 'cartao', 'final' => null, 'apelido' => null, 'virtual' => false, 'quantidade' => 1, 'valor' => 12000],
                     ],
                 ],
                 [
-                    'id'        => $this->ids['nubank'], 'nome' => 'Nubank Ultravioleta', 'banco' => 'nubank',
+                    'id'        => $this->ids['nubank'], 'nome' => 'Nubank Ultravioleta', 'banco' => 'nubank', 'final_principal' => '4821',
                     'limite'    => 900000, 'dia_fechamento' => 28, 'dia_vencimento' => 6,
                     'fatura'    => 44120, 'em_aberto' => 359120, 'disponivel' => 540880, 'uso_limite' => 39.9,
                     'sem_final' => 0, 'sem_final_quantidade' => 0, 'aviso' => null,
-                    'finais'    => [
-                        ['final' => '4821', 'virtual' => false, 'apelido' => null, 'valor' => 45230],
-                        ['final' => '1234', 'virtual' => true, 'apelido' => 'Compras online', 'valor' => -5000],
-                        ['final' => '5678', 'virtual' => true, 'apelido' => 'Uber', 'valor' => 3890],
+                    // O 1234 só tem estorno (−50,00) no mês: fica fora. O 4821 passa de 100% da fatura por causa dele.
+                    'finais' => [
+                        ['id' => $numero['4821'], 'final' => '4821', 'virtual' => false, 'apelido' => null, 'categoria' => null, 'valor' => 45230, 'percentual_da_fatura' => 100.0],
+                        ['id' => $numero['5678'], 'final' => '5678', 'virtual' => true, 'apelido' => 'Uber', 'categoria' => null, 'valor' => 3890, 'percentual_da_fatura' => 8.8],
+                    ],
+                    'fatias' => [
+                        ['tipo' => 'final', 'final' => '4821', 'apelido' => null, 'virtual' => false, 'quantidade' => 1, 'valor' => 45230],
+                        ['tipo' => 'final', 'final' => '5678', 'apelido' => 'Uber', 'virtual' => true, 'quantidade' => 1, 'valor' => 3890],
                     ],
                 ],
             ],
@@ -61,7 +70,7 @@ it('filtra pelo banco', function () {
         ->assertJsonPath('data.banco', 'nubank')
         ->assertJsonPath('data.total_faturas', 44120)
         ->assertJsonCount(1, 'data.cartoes')
-        ->assertJsonCount(3, 'data.cartoes.0.finais');
+        ->assertJsonCount(2, 'data.cartoes.0.finais');
 });
 
 it('usa a competência: em janeiro só aparece o Nubank', function () {
@@ -71,7 +80,11 @@ it('usa a competência: em janeiro só aparece o Nubank', function () {
         ->assertJsonPath('data.total_faturas', 15000)
         ->assertJsonCount(1, 'data.cartoes')
         ->assertJsonPath('data.cartoes.0.banco', 'nubank')
-        ->assertJsonPath('data.cartoes.0.finais.1', ['final' => '1234', 'virtual' => true, 'apelido' => 'Compras online', 'valor' => 15000]);
+        ->assertJsonCount(1, 'data.cartoes.0.finais')
+        ->assertJsonPath('data.cartoes.0.finais.0.final', '1234')
+        ->assertJsonPath('data.cartoes.0.finais.0.apelido', 'Compras online')
+        ->assertJsonPath('data.cartoes.0.finais.0.valor', 15000)
+        ->assertJsonPath('data.cartoes.0.fatias.0.tipo', 'cartao');
 });
 
 it('usa o mês atual de São Paulo quando o mês não vem', function () {
@@ -173,4 +186,32 @@ it('libera o limite quando a fatura é paga', function () {
         ->assertJsonPath('data.cartoes.0.em_aberto', 0)
         ->assertJsonPath('data.cartoes.0.disponivel', 1200000)
         ->assertJsonPath('data.cartoes.0.uso_limite', 0);
+});
+
+it('com mais de 5 números, o gráfico mostra os 5 maiores, "outros" e as compras sem número (20)', function () {
+    $nubank = Cartao::query()->findOrFail($this->ids['nubank']);
+    Lancamento::query()->where('cartao_id', $nubank->id)->forceDelete();
+
+    foreach ([200, 900, 300, 800, 400, 700, 500, 600] as $i => $valor) { // fora da ordem dos finais
+        $final = CartaoFinal::factory()->for($nubank)->virtual()->create(['final' => (string) (9000 + $i)]);
+        Lancamento::factory()->noCartao($nubank)->comFinal($final)->create(['data' => '2026-12-10', 'valor' => $valor]);
+    }
+    Lancamento::factory()->noCartao($nubank)->create(['data' => '2026-12-10', 'valor' => 100, 'cartao_final_id' => null]);
+
+    $card = $this->withToken($this->token)->getJson('/v1/painel/cartoes?mes=2026-12&banco=nubank')->assertOk()->json('data.cartoes.0');
+
+    expect(array_column($card['finais'], 'final'))->toBe(['9001', '9003', '9005', '9007', '9006', '9004', '9002', '9000'])
+        ->and($card['final_principal'])->toBe('4821')
+        ->and(array_column($card['fatias'], 'tipo'))->toBe(['final', 'final', 'final', 'final', 'final', 'outros', 'sem_numero'])
+        ->and($card['fatias'][5])->toMatchArray(['quantidade' => 3, 'valor' => 900, 'virtual' => true])
+        ->and($card['fatias'][6]['valor'])->toBe(100)
+        ->and(array_sum(array_column($card['fatias'], 'valor')))->toBe($card['fatura']);
+});
+
+it('cada número traz a sua categoria (20)', function () {
+    CartaoFinal::query()->where('final', '5678')->update(['categoria_id' => Categoria::query()->where('slug', 'transporte')->value('id')]);
+
+    $this->withToken($this->token)->getJson('/v1/painel/cartoes?mes=2026-12&banco=nubank')
+        ->assertOk()
+        ->assertJsonPath('data.cartoes.0.finais.1.categoria', ['slug' => 'transporte', 'nome' => Categoria::query()->where('slug', 'transporte')->value('nome')]);
 });

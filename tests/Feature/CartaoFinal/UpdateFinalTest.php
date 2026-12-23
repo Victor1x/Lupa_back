@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\{Cartao, CartaoFinal, User};
+use App\Models\{Cartao, CartaoFinal, Categoria, Lancamento, User};
 
 beforeEach(function () {
     $this->usuario = User::factory()->create();
@@ -56,3 +56,49 @@ it('responde 404 para número de outro cartão e cartão de outro usuário', fun
     expect($this->final->fresh()?->apelido)->toBe('Uber')
         ->and($finalAlheio->fresh()?->apelido)->not->toBe('x');
 })->with(['número de outro cartão', 'cartão de outro usuário']);
+
+describe('categoria do número (20)', function () {
+    beforeEach(function () {
+        $this->transporte = Categoria::factory()->create(['slug' => 'transporte-teste', 'nome' => 'Transporte']);
+        $this->outra      = Categoria::factory()->create(['slug' => 'compras-teste', 'nome' => 'Compras']);
+        $this->corrida    = Lancamento::factory()->for($this->usuario)->noCartao($this->cartao)->comFinal($this->final)->daCategoria($this->outra)->create();
+        $this->semCat     = Lancamento::factory()->for($this->usuario)->noCartao($this->cartao)->comFinal($this->final)->daCategoria(null)->create();
+        $this->estorno    = Lancamento::factory()->for($this->usuario)->noCartao($this->cartao)->comFinal($this->final)->estorno()->daCategoria($this->outra)->create();
+        $outroNumero      = CartaoFinal::factory()->for($this->cartao)->create(['final' => '1111']);
+        $this->deOutro    = Lancamento::factory()->for($this->usuario)->noCartao($this->cartao)->comFinal($outroNumero)->daCategoria($this->outra)->create();
+    });
+
+    it('define a categoria e muda os gastos já gravados daquele número, estornos inclusive', function () {
+        $this->withToken(tokenDeUsuario($this->usuario))
+            ->patchJson($this->url, ['categoria' => 'transporte-teste'])
+            ->assertOk()
+            ->assertJsonPath('meta.recategorizados', 3)
+            ->assertJsonPath('data.finais.1.categoria', ['slug' => 'transporte-teste', 'nome' => 'Transporte']);
+
+        expect($this->corrida->fresh()->categoria_id)->toBe($this->transporte->id)
+            ->and($this->semCat->fresh()->categoria_id)->toBe($this->transporte->id)
+            ->and($this->estorno->fresh()->categoria_id)->toBe($this->transporte->id)
+            ->and($this->deOutro->fresh()->categoria_id)->toBe($this->outra->id);
+    });
+
+    it('tirar a categoria não muda os gastos', function () {
+        $token = tokenDeUsuario($this->usuario);
+        $this->withToken($token)->patchJson($this->url, ['categoria' => 'transporte-teste'])->assertOk();
+
+        $this->withToken($token)->patchJson($this->url, ['categoria' => null])
+            ->assertOk()
+            ->assertJsonPath('meta.recategorizados', 0)
+            ->assertJsonPath('data.finais.1.categoria', null);
+
+        expect($this->corrida->fresh()->categoria_id)->toBe($this->transporte->id);
+    });
+
+    it('recusa categoria que não existe', function () {
+        $this->withToken(tokenDeUsuario($this->usuario))
+            ->patchJson($this->url, ['categoria' => 'nao-existe'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['categoria' => 'Essa categoria não existe.']);
+
+        expect($this->final->fresh()->categoria_id)->toBeNull();
+    });
+});
