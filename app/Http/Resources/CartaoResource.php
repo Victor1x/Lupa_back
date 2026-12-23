@@ -30,10 +30,11 @@ final class CartaoResource extends JsonResource
             'conexao_id'     => $cartao->conexao_id,
             'dias_do_banco'  => ['fechamento' => $cartao->fechamento_do_banco, 'vencimento' => $cartao->vencimento_do_banco],
             'finais'         => $cartao->finais->sortBy('final')->values()->map(fn (CartaoFinal $final): array => [
-                'id'      => $final->id,
-                'final'   => $final->final,
-                'virtual' => $final->virtual,
-                'apelido' => $final->apelido,
+                'id'        => $final->id,
+                'final'     => $final->final,
+                'virtual'   => $final->virtual,
+                'apelido'   => $final->apelido,
+                'categoria' => $final->categoria === null ? null : ['slug' => $final->categoria->slug, 'nome' => $final->categoria->nome],
             ])->all(),
         ];
     }

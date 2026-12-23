@@ -37,6 +37,6 @@ final class CartaoService
     /** O cartão com o banco e os números, pronto para o CartaoResource. */
     public function paraResposta(Cartao $cartao): Cartao
     {
-        return $cartao->load(['banco', 'finais']);
+        return $cartao->load(['banco', 'finais.categoria']);
     }
 }

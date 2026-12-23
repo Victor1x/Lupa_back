@@ -17,7 +17,7 @@ final class IndexController extends Controller
         $user = $request->user();
 
         return CartaoResource::collection(
-            Cartao::query()->where('user_id', $user->id)->with(['banco', 'finais'])->orderBy('nome')->orderBy('id')->get(),
+            Cartao::query()->where('user_id', $user->id)->with(['banco', 'finais.categoria'])->orderBy('nome')->orderBy('id')->get(),
         );
     }
 }

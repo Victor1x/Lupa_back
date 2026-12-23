@@ -16,9 +16,11 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
  * @property string $final
  * @property bool $virtual
  * @property string|null $apelido
+ * @property int|null $categoria_id
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \App\Models\Cartao $cartao
+ * @property-read \App\Models\Categoria|null $categoria
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lancamento> $lancamentos
  * @property-read int|null $lancamentos_count
  * @method static \Database\Factories\CartaoFinalFactory factory($count = null, $state = [])
@@ -34,7 +36,7 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CartaoFinal whereVirtual($value)
  * @mixin \Eloquent
  */
-#[Fillable(['cartao_id', 'final', 'virtual', 'apelido'])]
+#[Fillable(['cartao_id', 'final', 'virtual', 'apelido', 'categoria_id'])]
 class CartaoFinal extends Model
 {
     /** @use HasFactory<CartaoFinalFactory> */
@@ -54,6 +56,16 @@ class CartaoFinal extends Model
     public function cartao(): BelongsTo
     {
         return $this->belongsTo(Cartao::class);
+    }
+
+    /**
+     * Categoria dos gastos deste número (20); null = cada compra com a sua.
+     *
+     * @return BelongsTo<Categoria, $this>
+     */
+    public function categoria(): BelongsTo
+    {
+        return $this->belongsTo(Categoria::class);
     }
 
     /** @return HasMany<Lancamento, $this> */

@@ -10,10 +10,12 @@ final readonly class CartaoFinalData
         public ?bool $virtual,
         public ?string $apelido,
         public bool $apelidoEnviado,
+        public ?int $categoriaId = null,
+        public bool $categoriaEnviada = false,
     ) {
     }
 
-    /** @return array{final?: string, virtual?: bool, apelido?: ?string} */
+    /** @return array{final?: string, virtual?: bool, apelido?: ?string, categoria_id?: ?int} */
     public function preenchidos(): array
     {
         $colunas = [];
@@ -28,6 +30,10 @@ final readonly class CartaoFinalData
 
         if ($this->apelidoEnviado) {
             $colunas['apelido'] = $this->apelido;
+        }
+
+        if ($this->categoriaEnviada) {
+            $colunas['categoria_id'] = $this->categoriaId;
         }
 
         return $colunas;
