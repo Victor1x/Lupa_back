@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\{Meio, Natureza};
+use Illuminate\Support\Str;
 
 /**
  * Transforma uma transação da Pluggy em natureza, meio, valor (centavos, com o sinal do Lupa)
@@ -24,7 +25,8 @@ final class ClassificarTransacaoService
 
     /**
      * Cartão: valor positivo é compra; negativo é estorno/cashback (gasto negativo) ou o
-     * pagamento da fatura (ignorado).
+     * pagamento da fatura (ignorado). O C6 manda o pagamento sem marca da Pluggy, só com
+     * "pagamento" na descrição (correção 21).
      *
      * @param  array<string, mixed>  $transacao
      * @return array{natureza: Natureza, meio: Meio, valor: int, categoria: ?string}|null
@@ -35,7 +37,7 @@ final class ClassificarTransacaoService
             return null;
         }
 
-        if ($valor < 0 && $this->ehPagamentoDeFatura($transacao)) {
+        if ($valor < 0 && ($this->ehPagamentoDeFatura($transacao) || self::descricaoDePagamento($this->texto($transacao['description'] ?? null)))) {
             return null;
         }
 
@@ -120,6 +122,15 @@ final class ClassificarTransacaoService
         }
 
         return (string) config('pluggy.categoria_padrao', 'outros');
+    }
+
+    /**
+     * Descrição de pagamento da fatura num lançamento negativo do cartão: tem "pagamento", sem
+     * diferenciar maiúsculas nem acentos. Usada também pela migration da correção 21.
+     */
+    public static function descricaoDePagamento(string $descricao): bool
+    {
+        return Str::contains(Str::lower(Str::ascii($descricao)), 'pagamento');
     }
 
     /** @param array<string, mixed> $transacao */
