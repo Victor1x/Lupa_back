@@ -57,6 +57,28 @@ it('no cartão, importa a compra pendente e ignora o pagamento da fatura', funct
         ->and(classificar(['amount' => -900.0, 'type' => 'CREDIT', 'category' => 'Credit card payment'], doCartao: true))->toBeNull();
 });
 
+it('no cartão, ignora o pagamento da fatura reconhecido pela descrição', function (string $descricao) {
+    expect(classificar(['amount' => -2925.44, 'type' => 'CREDIT', 'category' => null, 'description' => $descricao], doCartao: true))->toBeNull();
+})->with([
+    'texto do C6' => ['Inclusao de Pagamento Ciclo Corrente'],
+    'maiúsculas'  => ['PAGAMENTO RECEBIDO'],
+    'com acento'  => ['Pagaménto da fatura'],
+]);
+
+it('no cartão, estorno de verdade continua abatendo e compra com "pagamento" no nome continua compra', function () {
+    expect(classificar(['amount' => -50.0, 'type' => 'CREDIT', 'description' => 'Estorno Tarifa Anuidade Diferenciada'], doCartao: true))
+        ->natureza->toBe(Natureza::Gasto)->valor->toBe(-5000)
+        ->and(classificar(['amount' => 30.0, 'description' => 'Pagamento online loja X'], doCartao: true))
+        ->natureza->toBe(Natureza::Gasto)->valor->toBe(3000);
+});
+
+it('na conta, "pagamento" na descrição não muda nada', function () {
+    expect(classificar(['amount' => -100.0, 'type' => 'DEBIT', 'category' => 'Credit card payment', 'description' => 'Pagamento de fatura']))
+        ->natureza->toBe(Natureza::PagamentoFatura)
+        ->and(classificar(['amount' => -40.0, 'type' => 'DEBIT', 'category' => 'Groceries', 'description' => 'Pagamento mercado']))
+        ->natureza->toBe(Natureza::Gasto);
+});
+
 it('usa o valor convertido da compra em moeda estrangeira', function () {
     expect(classificar(['amount' => 10.0, 'currencyCode' => 'USD', 'amountInAccountCurrency' => 55.3], doCartao: true)['valor'])->toBe(5530);
 });
