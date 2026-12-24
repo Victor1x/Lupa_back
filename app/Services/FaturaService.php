@@ -147,7 +147,7 @@ final class FaturaService
      *
      * @return array{competencia: string, vencimento: string, situacao: SituacaoFatura, valor: int, pago: int, restante: int, origem: string}
      */
-    private function fatura(Cartao $cartao, string $competencia, int $calculada, int $pagoNoLupa, ?Fatura $doBanco, CarbonImmutable $hoje): array
+    public function fatura(Cartao $cartao, string $competencia, int $calculada, int $pagoNoLupa, ?Fatura $doBanco, CarbonImmutable $hoje): array
     {
         if ($doBanco === null) {
             $restante = max(0, $calculada - $pagoNoLupa);

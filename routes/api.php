@@ -46,6 +46,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::get('{cartao}', Cartao\ShowController::class)->whereNumber('cartao')->name('show');
             Route::patch('{cartao}', Cartao\UpdateController::class)->whereNumber('cartao')->name('update');
             Route::delete('{cartao}', Cartao\DestroyController::class)->whereNumber('cartao')->name('destroy');
+            Route::get('{cartao}/fatura', Cartao\FaturaController::class)->whereNumber('cartao')->name('fatura');
             Route::post('{cartao}/finais', CartaoFinal\StoreController::class)->whereNumber('cartao')->name('finais.store');
             Route::patch('{cartao}/finais/{final}', CartaoFinal\UpdateController::class)->whereNumber(['cartao', 'final'])->name('finais.update');
             Route::delete('{cartao}/finais/{final}', CartaoFinal\DestroyController::class)->whereNumber(['cartao', 'final'])->name('finais.destroy');
@@ -105,6 +106,8 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 Route::get('saldos', Painel\SaldosController::class)->name('saldos');
                 Route::get('resumo', Painel\ResumoController::class)->name('resumo');
                 Route::get('gastos-mensais', Painel\GastosMensaisController::class)->name('gastos-mensais');
+                Route::get('gastos-diarios', Painel\GastosDiariosController::class)->name('gastos-diarios');
+                Route::get('gastos-do-dia', Painel\GastosDoDiaController::class)->name('gastos-do-dia');
                 Route::get('categorias', Painel\CategoriasController::class)->name('categorias');
                 Route::get('cartoes', Painel\CartoesController::class)->name('cartoes');
                 Route::get('quanto-devo', Painel\QuantoDevoController::class)->name('quanto-devo');

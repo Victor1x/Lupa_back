@@ -8,7 +8,7 @@ use Illuminate\Validation\Rule;
 /**
  * Filtro de banco e mês (da 5.3) + o filtro do gráfico. Filtro fora da lista → 422.
  */
-final class FiltroGraficoRequest extends FiltroPainelRequest
+class FiltroGraficoRequest extends FiltroPainelRequest
 {
     /** @return array<string, mixed> */
     public function rules(): array
