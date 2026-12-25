@@ -103,7 +103,14 @@ class Lancamento extends Model
 
             // Pelas faturas importadas do banco (correção 19). O mês que o banco prevê
             // (`fatura_prevista`) fica gravado, mas não define: cada banco o usa de um jeito.
-            $lancamento->competencia = app(CompetenciaService::class)->calcular($lancamento->data, $lancamento->cartao);
+            $lancamento->competencia = app(CompetenciaService::class)->doLancamento($lancamento);
+        });
+
+        // A regra das parcelas (correção 22) depende das seguintes: refaz as anteriores da compra.
+        static::saved(function (Lancamento $lancamento): void {
+            if ($lancamento->wasRecentlyCreated || $lancamento->wasChanged(['competencia', 'data', 'parcela'])) {
+                app(CompetenciaService::class)->ajustarParcelasAnteriores($lancamento);
+            }
         });
     }
 
