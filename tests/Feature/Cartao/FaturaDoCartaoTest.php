@@ -38,11 +38,12 @@ it('mostra a fatura do mês com período, resumo, números e compras (A4, A5, A6
         ->assertJsonPath('data.fechamento', '2026-12-28')
         ->assertJsonPath('data.vencimento', '2027-01-05')
         ->assertJsonPath('data.resumo', [
-            'gastos'      => 3600,
-            'total_banco' => null,
-            'pagamentos'  => [['data' => '2026-12-14', 'valor' => 1500]],
-            'pago'        => 1500,
-            'falta_pagar' => 2100,
+            'gastos'           => 3600,
+            'total_banco'      => null,
+            'credito_anterior' => 0,
+            'pagamentos'       => [['data' => '2026-12-14', 'valor' => 1500]],
+            'pago'             => 1500,
+            'falta_pagar'      => 2100,
         ])
         ->assertJsonPath('data.por_numero', [
             ['id' => $this->fisico->id, 'final' => '4821', 'apelido' => null, 'virtual' => false, 'valor' => 2000],
@@ -78,6 +79,25 @@ it('com a fatura do banco, usa o total, o fechamento e o vencimento dela', funct
         ->assertJsonPath('data.vencimento', '2027-01-04')
         ->assertJsonPath('data.situacao', 'fechada');
 });
+
+it('mostra o pago a mais da fatura anterior do banco como crédito (back 23)', function (?array $anterior, int $credito) {
+    if ($anterior !== null) {
+        Fatura::factory()->for($this->cartao)->create(['competencia' => '2026-11', 'fechamento' => '2026-11-28', 'vencimento' => '2026-12-05', ...$anterior]);
+    }
+
+    $this->withToken($this->token)
+        ->getJson("{$this->url}?competencia=2026-12")
+        ->assertOk()
+        ->assertJsonPath('data.resumo.credito_anterior', $credito)
+        ->assertJsonPath('data.resumo.gastos', 3600)
+        ->assertJsonPath('data.resumo.total_banco', null)
+        ->assertJsonPath('data.resumo.falta_pagar', 2100);
+})->with([
+    'paga a mais'          => [['total' => 391607, 'pago' => 419307], 27700],
+    'paga exata'           => [['total' => 391607, 'pago' => 391607], 0],
+    'paga a menos'         => [['total' => 511310, 'pago' => 476774], 0],
+    'sem fatura importada' => [null, 0],
+]);
 
 it('a situação segue a data de hoje (A6)', function () {
     $this->withToken($this->token)->getJson("{$this->url}?competencia=2027-01")->assertOk()->assertJsonPath('data.situacao', 'futura');
