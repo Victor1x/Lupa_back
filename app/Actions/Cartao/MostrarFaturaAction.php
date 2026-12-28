@@ -66,17 +66,29 @@ final class MostrarFaturaAction
             fechamento: $fecha->toDateString(),
             vencimento: $fatura['vencimento'],
             resumo: [
-                'gastos'      => $gastos,
-                'total_banco' => $doBanco?->total,
-                'pagamentos'  => $pagamentos,
-                'pago'        => $fatura['pago'],
-                'falta_pagar' => $fatura['restante'],
+                'gastos'           => $gastos,
+                'total_banco'      => $doBanco?->total,
+                'credito_anterior' => $this->creditoAnterior($cartao, $competencia),
+                'pagamentos'       => $pagamentos,
+                'pago'             => $fatura['pago'],
+                'falta_pagar'      => $fatura['restante'],
             ],
             porNumero: $this->porNumero(array_values($compras->all())),
             finalFiltrado: $final?->id,
             lancamentos: array_values($lista->all()),
             competencias: $this->competencias($user, $cartao, $competencia),
         );
+    }
+
+    /**
+     * Pago a mais na fatura importada da competência anterior: o banco desconta da seguinte (back
+     * 23). Sem fatura anterior importada, ou paga exata ou a menos, 0.
+     */
+    private function creditoAnterior(Cartao $cartao, string $competencia): int
+    {
+        $anterior = Fatura::query()->where('cartao_id', $cartao->id)->where('competencia', $this->somarMeses($competencia, -1))->first(['total', 'pago']);
+
+        return $anterior === null ? 0 : max(0, (int) $anterior->pago - $anterior->total);
     }
 
     /** Fechamento da fatura: o da fatura importada do banco; sem ela, o dia do cadastro. */

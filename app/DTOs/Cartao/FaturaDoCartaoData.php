@@ -8,7 +8,7 @@ use App\Models\{Cartao, Lancamento};
 /**
  * Uma fatura do cartão com os detalhes (20, ampliação): período, resumo, números e compras.
  *
- * @phpstan-type Resumo array{gastos: int, total_banco: ?int, pagamentos: list<array{data: string, valor: int}>, pago: int, falta_pagar: int}
+ * @phpstan-type Resumo array{gastos: int, total_banco: ?int, credito_anterior: int, pagamentos: list<array{data: string, valor: int}>, pago: int, falta_pagar: int}
  * @phpstan-type PorNumero array{id: ?int, final: ?string, apelido: ?string, virtual: bool, valor: int}
  */
 final readonly class FaturaDoCartaoData
